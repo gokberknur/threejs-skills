@@ -24,7 +24,7 @@ Import map: `"three": ".../three.webgpu.js"`, `"three/webgpu": ".../three.webgpu
 
 ## TSL mental model (read before writing any node code)
 
-- Node expressions run **once in JS at compile time** and build a graph; they are not evaluated per pixel in JS. `sin(time)` is a graph node, not a number. JS `if`/`for` run at build time (fine for unrolling or choosing variants); shader-side branches and loops are `If()`, `Select()`/`select()`, `Switch()`, `Loop()`.
+- Node expressions run **once in JS at compile time** and build a graph; they are not evaluated per pixel in JS. `sin(time)` is a graph node, not a number. JS `if`/`for` run at build time (fine for unrolling or choosing variants); shader-side branches and loops are `If()`, `select()`, `Switch()`, `Loop()`.
 - Values are typed nodes: `float(1)`, `vec3(1, 0, 0)`, `color(0xff0000)`, `int()`, `uint()`, `bool()`, `mat3/4`. Plain JS numbers auto-convert in operators (`a.mul(2)`). Convert with `.toFloat()`, `.toVec3()`, `.toInt()` etc. Swizzle with `.xyz`, `.rgb`, `.x`, `.xxy`; assign components `v.x.assign(...)`.
 - Operators are methods: `add sub mul div mod pow equal notEqual lessThan greaterThan lessThanEqual greaterThanEqual and or not xor bitAnd bitOr shiftLeft shiftRight negate`. Math is free functions or methods: `sin(x)` or `x.sin()`; `mix(a,b,t)`, `smoothstep(e0,e1,x)`, `clamp`, `saturate`, `normalize`, `dot`, `cross`, `length`, `fract`, `abs`, `pow`, `oneMinus`, `remap`, `remapClamp`.
 - `Fn(([a, b]) => { ... return x; })` defines a shader function with a stack: inside it you can use `.toVar()`, `.assign()`, `If`, `Loop`. Call it like a JS function; param objects also work `Fn(({ a, b }) => ...)`. Plain arrow functions compose inline (no stack). Define `Fn`s at module scope; mark exports `/*@__PURE__*/` for tree shaking.
@@ -33,7 +33,7 @@ Import map: `"three": ".../three.webgpu.js"`, `"three/webgpu": ".../three.webgpu
 - Accessors give you the built-in inputs: `positionLocal/positionWorld/positionView`, `normalLocal/normalView/normalWorld`, `tangentWorld`, `uv()` / `uv(1)`, `vertexColor()`, `attribute('name','vec3')`, `cameraPosition`, `cameraViewMatrix`, `modelWorldMatrix`, `screenUV`, `viewportUV`, `viewportSharedTexture()` (what is already rendered behind the surface), `viewportLinearDepth`, `time`, `deltaTime`, `frameId`, `instanceIndex`, `vertexIndex`, `frontFacing`.
 - Textures: `texture(tex)` samples at `uv()`; `texture(tex, myUv)`; `.level(n)` / `.bias(n)` mip control; `cubeTexture()`, `texture3D()`, `pmremTexture()` for env maps.
 - Stage control: most nodes are evaluated in the fragment stage; `varying(node)` or `vertexStage(node)` computes in the vertex stage and interpolates. Assign to `positionNode` for vertex displacement.
-- Context: `node.setName('x')` names the WGSL variable (debugging), `.context({...})` overrides builder context, `.once()` caches a `Fn` result per build, `.label()` is deprecated since r179 (use `setName`).
+- Context: `uniformNode.setName('x')` names a uniform and `.toVar('x')` names a WGSL variable (debugging), `.context({...})` overrides builder context, `.once()` caches a `Fn` result per build, `.label()` is deprecated since r179 (use `setName`).
 - Debug: `renderer.debug.getShaderAsync(scene, camera, mesh)` returns compiled WGSL/GLSL; `debug(node)` logs; the TSL playground at https://threejs.org/tsl/ shows generated code; `three/addons/inspector/Inspector.js` for frame/GPU timings; `new THREE.GPUTimer(renderer)` (r188) measures GPU ms in code (`begin()`, `await end()`), the `trackTimestamp` option was removed in r188.
 
 ## Node material slots (the API you set)
@@ -107,7 +107,7 @@ renderer.setAnimationLoop(() => pipeline.render());   // replaces renderer.rende
 | Need | Read |
 |---|---|
 | Syntax and every function grouped by purpose, type rules, top mistakes | `references/tsl-cheatsheet.md` |
-| Exact signature/description of any TSL export (alphabetical, 673 entries; grep it: `grep -n "^### \.gtao\|^### \.mx_noise" tsl-reference.md`) | `references/tsl-reference.md` |
+| Exact signature/description of any TSL export (alphabetical, 673 entries; grep it: `grep -n "^### \.ao(\|^### \.hash(" tsl-reference.md`) | `references/tsl-reference.md` |
 | Official TSL guide, 82 sections (intro, syntax, control flow, stages, lifecycle, inputs, accessors, lighting, scene, render pipeline, utilities, display, materialX, context, raymarching, native WGSL/GLSL, transpiler) | `references/tsl-guide/INDEX.md` then the section file |
 | NodeMaterial family, every slot, lighting models, instancing/batching with nodes, porting GLSL/onBeforeCompile to TSL, 10 material recipes | `references/node-materials.md` |
 | WebGPURenderer constructor options, init, backends, render targets/MRT, readback, timestamps, clipping, XR, limitations vs WebGLRenderer | `references/webgpu-renderer.md` |

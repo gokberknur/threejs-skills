@@ -101,7 +101,7 @@ const d = x.mul(2);                // NOT assignable; use x.mul(2).toVar()
 | `PI`, `TWO_PI`, `HALF_PI` | pi, 2pi, pi/2 |
 | `PI2` | **[deprecated]** use `TWO_PI` |
 | `EPSILON` | 1e-6 |
-| `INFINITY` | +inf |
+| `INFINITY` | 1e6 (large finite stand-in, not IEEE infinity) |
 
 JS `Math.PI` is fine inside `.mul(Math.PI * 2)` (JS number auto-wrapped).
 
@@ -264,7 +264,7 @@ const f = Fn(() => {
 
 - `x = y` (JS assignment) just rebinds the JS variable; it never writes to the shader var. Use `x.assign(y)`. Exception: swizzle properties `v.x = y` have setters that call assign.
 - `let` JS variables holding nodes are fine, but reassigning them does not create shader state.
-- `.assign()` outside an `Fn` throws.
+- `.assign()` outside an `Fn` logs the error "No stack defined for assign operation" and has no effect; it does not throw.
 - `varyingProperty`/`property` nodes are assigned the same way (see 9).
 
 ---
@@ -303,7 +303,7 @@ material.colorNode = color(0xff5500);                          // REPLACES color
 ```js
 const a = array([vec3(1,0,0), vec3(0,1,0), vec3(0,0,1)]);   // constant array
 a.element(i)                         // dynamic index (Node); a[1] only for JS constants
-array([0, 1, 2], 'uint');            // explicit type
+array([uint(0), uint(1), uint(2)]);  // element type comes from the values; the guide's array([0, 1, 2], 'uint') does not compile in r188
 array('vec3', 4);                    // fixed size, zero-initialised
 vec3(0, 0, 1).toArray(2);            // [vec3, vec3] filled
 a.element(i).assign(...)             // write (inside Fn)
@@ -354,6 +354,7 @@ Gotchas:
 - `Loop` index `i` is an int node; `.toFloat()` before float math.
 - Derivative functions (`dFdx/dFdy/fwidth`, implicit-LOD `texture()`) inside divergent branches are undefined in WGSL: wrap the whole `select` with `.uniformFlow()` (see 19) or sample with `.level()` / `.grad()`.
 - `Discard()` in compute shaders is invalid.
+- r188: a `Switch()` written after an `If()` chain or another `Switch()` in the same `Fn` body is attached to that chain's else branch and replaces its `.Else()` / `.Default()`. Write the `Switch()` first, or put it in its own `Fn`.
 
 ---
 
@@ -399,18 +400,18 @@ renderer.compute(update);                 // dispatch (call each frame to simula
 await renderer.computeAsync(update);     // use if renderer may be uninitialised; or `await renderer.init()` first
 // OnBeforeMaterialUpdate / OnBeforeFrameUpdate(() => renderer.compute(update))  also works (see 19)
 
-material.positionNode = positions.toAttribute();   // read buffer as vertex attribute (per-vertex)
+material.positionNode = positions.toAttribute();   // read buffer as attribute: per-instance for instancedArray (as here), per-vertex for attributeArray
 // instanced sprites: positions.element(instanceIndex)  in positionNode for Sprite/Points with `.count = n`
 ```
 
-Built-ins: `instanceIndex globalId(uvec3) localId workgroupId numWorkgroups invocationLocalIndex invocationSubgroupIndex subgroupIndex subgroupSize`; `builtin(name)`, `computeBuiltin(name, type)`.
+Built-ins: `instanceIndex globalId(uvec3) localId workgroupId numWorkgroups invocationLocalIndex invocationSubgroupIndex subgroupIndex subgroupSize`; `builtin(name)`.
 
 Workgroup memory and barriers:
 
 ```js
 const shared = workgroupArray('vec3', 256);
 shared.element(localId.x).assign(v);
-workgroupBarrier();                    // also storageBarrier(), textureBarrier(), barrier(scope)
+workgroupBarrier();                    // also storageBarrier(), textureBarrier()
 const w = shared.element(other);
 ```
 
@@ -456,7 +457,7 @@ range(min, max)                          // random value per instance (an instan
 texture(map)                         // default uv(); returns vec4 TextureNode
 texture(map, uvNode, levelNode, biasNode)
 tex.sample(uvNode)                   // preferred: independent sample (does NOT mutate tex)
-tex.uv(uvNode)                       // MUTATES tex's uv (avoid when reusing the node)
+tex.uvNode = uvNode                  // MUTATES tex (avoid when reusing the node); there is no tex.uv() method in r188
 tex.level(n)  tex.bias(b)  tex.grad(dx, dy)  tex.offset(ivec2)   // LOD controls (use .level in non-uniform control flow)
 tex.compare(refFloat)                // depth compare (shadow sampler); tex.depth(layerInt) for texture arrays
 tex.gather(channelInt)  tex.blur(amount)  tex.load(uvec2)  tex.size(level?) // load = textureLoad, unfiltered
@@ -466,7 +467,7 @@ texture3D(data3DTexture, vec3)  texture3DLoad  texture3DLevel
 cubeTexture(cubeTex, dirVec3, level?, bias?)           // default direction reflectVector
 pmremTexture(tex, dirVec3, roughness?)                     // prefiltered env (PMREM); 3rd arg is roughness 0..1, mapped to mip via roughnessToMip()
 uniformTexture(tex)  uniformCubeTexture(tex)           // texture swapped via .value without recompile
-textureBicubic(tex, strength)  textureBicubicLevel(tex, lod)  maxMipLevel(tex)
+textureBicubic(tex, strength)  textureBicubicLevel(tex, lod)  maxMipLevel(tex)   // bicubic needs an explicit UV on tex: texture(map, uv())
 tex.rgb  tex.r  tex.a ...            // swizzle like any vec4
 ```
 
@@ -475,7 +476,7 @@ Texture color space matters: set `map.colorSpace = THREE.SRGBColorSpace` for col
 ### Uniform
 
 ```js
-const u = uniform(1.0);                           // float; uniform(new THREE.Color()) -> color; Vector2/3/4, Matrix3/4, boolean, Texture
+const u = uniform(1.0);                           // float; uniform(new THREE.Color()) -> color; Vector2/3/4, Matrix3/4, boolean (a Texture goes in uniformTexture(tex))
 uniform(0, 'float'); uniform('vec3')              // explicit type / typed default
 u.value = 2.0;                                    // update at any time, no recompile
 u.setName('uSpeed');                              // readable name in shader  (label() is deprecated since r179)
@@ -501,7 +502,7 @@ buffer(typedArray, 'vec4', count)            // uniform buffer (UBO) node, .elem
 userData('myKey', 'float')                   // reads object.userData.myKey as a uniform (per object)
 userData('myKey', 'float', someObject.userData)
 reference('intensity', 'float', light)       // live-link ANY JS object property to a uniform; reference(name, type, object)
-referenceBuffer('weights', 'float', 8, obj)  // array property
+referenceBuffer('weights', 'float', 8, obj)  // typed-array property; a plain JS array throws, link that with reference()
 materialReference('roughness', 'float')      // property of the material currently rendering (no recompile when it changes)
 rendererReference('toneMappingExposure', 'float', renderer)
 ```
@@ -563,7 +564,7 @@ const thickness = viewportLinearDepth.sub(linearDepth()).mul(cameraFar.sub(camer
 
 Local vs world: `positionLocal` moves with the object (procedural textures stick to mesh); `positionWorld` stays fixed in space (triplanar world mapping, height fog).
 
-Animation oscillators and rotation: `oscSine(t=time) oscSquare oscTriangle oscSawtooth` (0..1 output); `rotate(posNode, angleOrEuler, order='XYZ')` (2D: float angle; 3D: vec3 euler) and `node.rotate(...)`; `rotateUV(uv, rad, center=0.5)`; `spherizeUV(uv, strength, center)`; `billboarding({...})` (returns the clip-space vec4, assign to `material.vertexNode`); `spritesheetUV(countVec2, uv, frame)`; `matcapUV` (constant node, not a function call); `equirectUV(dir)`, `equirectDirection(uv)`; `barrelUV`, `parallaxUV`.
+Animation oscillators and rotation: `oscSine(t=time) oscSquare oscTriangle oscSawtooth` (0..1 output); `rotate(posNode, angleOrEuler, order='XYZ')` (2D: float angle; 3D: vec3 euler) and `node.rotate(...)`; `rotateUV(uv, rad, center=0.5)`; `spherizeUV(uv, strength, center)`; `billboarding({...})` (returns the clip-space vec4, assign to `material.vertexNode`); `spritesheetUV(countVec2, uv, frame)`; `matcapUV` (constant node, not a function call); `equirectUV(dir)`, `equirectDirection(uv)`; `parallaxUV`; `barrelUV` (addon `three/addons/tsl/display/CRT.js`).
 
 ---
 
@@ -582,12 +583,12 @@ Custom lighting model (see `node-materials.md` for a full example): extend `THRE
 Light data accessors (uniform nodes that follow the Light): `lightPosition(light) lightTargetPosition(light) lightViewPosition(light) lightTargetDirection(light) lightShadowMatrix(light) lightProjectionUV(light, positionWorld?)`.
 
 ```js
-spotLight.colorNode = Fn(() => lightProjectionUV(spotLight).xy.sub(0.5).length().mul(30).sin())();   // procedural gobo
+spotLight.colorNode = Fn(() => lightProjectionUV(spotLight).xy.sub(0.5).length().mul(30).sin());     // procedural gobo; assign the Fn uncalled, the light calls it
 const projector = new THREE.ProjectorLight(0xffffff, 500);   // rectangular frustum
 projector.colorNode = Fn(([projectorUV]) => texture(map, projectorUV.xy));
 ```
 
-Shadows: `shadow(light, lightShadow?)`, `pointShadow(light, shadow?)`, `sunShadow(light, shadow)`; `shadowPositionWorld`; material slots `castShadowNode` (needs `renderer.shadowMap.transmitted = true`), `receivedShadowNode`, `castShadowPositionNode`, `receivedShadowPositionNode`, `maskShadowNode`. `builtinShadowContext(shadowNode, light, node?)`, `builtinAOContext(aoNode, node?)`, `builtinIndirectDiffuseContext(diffuseVec4, node?)` (irradiance in RGB, coverage in alpha) and `builtinIndirectSpecularContext(specularVec4, node?)` (radiance in RGB, coverage in alpha) wrap a node/material/pass context to modulate shadow, AO and indirect light; the AO and indirect contexts skip `transparent` materials. `builtinGIContext()` was removed in r188: use `builtinIndirectDiffuseContext()`.
+Shadows: `shadow(light, lightShadow?)`, `pointShadow(light, shadow?)`, `sunShadow(light, shadow)` (addon `three/addons/lights/SunShadowNode.js`); `shadowPositionWorld`; material slots `castShadowNode` (needs `renderer.shadowMap.transmitted = true`), `receivedShadowNode`, `castShadowPositionNode`, `receivedShadowPositionNode`, `maskShadowNode`. `builtinShadowContext(shadowNode, light, node?)`, `builtinAOContext(aoNode, node?)`, `builtinIndirectDiffuseContext(diffuseVec4, node?)` (irradiance in RGB, coverage in alpha) and `builtinIndirectSpecularContext(specularVec4, node?)` (radiance in RGB, coverage in alpha) wrap a node/material/pass context to modulate shadow, AO and indirect light; the AO and indirect contexts skip `transparent` materials. `builtinGIContext()` was removed in r188: use `builtinIndirectDiffuseContext()`.
 
 Scene nodes:
 
@@ -608,7 +609,7 @@ Fog applies to the lit result via `material.fog` (default true); `outputNode` re
 
 **Blend modes** (vec3 unless noted): `blendBurn blendDodge blendScreen blendOverlay` (base, blend), `blendColor(base: vec4, blend: vec4)` (normal alpha blend).
 
-**Color adjustment:** `grayscale(c, lumCoeffs?)` (returns float since r187; wrap in `vec3()` for a color) `luminance(c, coeffs?) saturation(c, k=1) vibrance(c, k=0) hue(c, radians) posterize(src, steps) cdl(color, slope, offset, power, saturation, lumCoeffs) sepia bleach vignette(color, intensity, smoothness, coord) scanlines(...) colorBleeding`. Alpha: `premultiplyAlpha(c) unpremultiplyAlpha(c)`.
+**Color adjustment:** `grayscale(c, lumCoeffs?)` (returns float since r187; wrap in `vec3()` for a color) `luminance(c, coeffs?) saturation(c, k=1) vibrance(c, k=0) hue(c, radians) posterize(src, steps) cdl(color, slope, offset, power, saturation, lumCoeffs)`. Addons, not in `three/tsl`: `sepia` (`three/addons/tsl/display/Sepia.js`), `bleach` (`three/addons/tsl/display/BleachBypass.js`), `vignette(color, intensity, smoothness, coord) scanlines(...) colorBleeding` (`three/addons/tsl/display/CRT.js`). Alpha: `premultiplyAlpha(c) unpremultiplyAlpha(c)`.
 
 **Tone mapping** (node forms; exposure second): `linearToneMapping reinhardToneMapping cineonToneMapping acesFilmicToneMapping agxToneMapping neutralToneMapping`; generic `toneMapping(THREE.ACESFilmicToneMapping, exposure, color)` / `color.toneMapping(...)`; `toneMappingExposure` (renderer reference). The renderer applies tone mapping at output (`renderer.toneMapping`); materials are rendered in linear HDR and converted in the final output pass.
 
@@ -640,17 +641,17 @@ hash(instanceIndex.add(7))                                  // decorrelated seco
 range(vec3(-1), vec3(1))                          // per-instance vec3, e.g. on InstancedMesh/Mesh.count
 ```
 
-**Noise** (built-in, all in `three/tsl`): Perlin `mx_noise_float(p, amp=1, pivot=0)`, `mx_noise_vec3`, `mx_noise_vec4`; fractal `mx_fractal_noise_float(p, octaves=3, lacunarity=2, diminish=0.5, amp=1)`, `_vec2`, `_vec3`, `_vec4`; cell `mx_cell_noise_float(p)`, `_vec3`; Worley `mx_worley_noise_float(p, jitter=1, style=0)`, `_vec2`, `_vec3(p, jitter, metric)`; `mx_unifiednoise2d/3d(type, ...)`; `triNoise3D(pos, speed, time)` (cheap); `checker(coord)`; `snoise`, `snoiseVec3`, `permute`. Addons: `curlNoise` from `three/addons/tsl/math/curlNoise.js`, `voronoi2d/3d` from `three/addons/tsl/math/voronoiNoise.js`, `bayer` from `.../Bayer.js`.
+**Noise** (built-in, all in `three/tsl`): Perlin `mx_noise_float(p, amp=1, pivot=0)`, `mx_noise_vec3`, `mx_noise_vec4`; fractal `mx_fractal_noise_float(p, octaves=3, lacunarity=2, diminish=0.5, amp=1)`, `_vec2`, `_vec3`, `_vec4`; cell `mx_cell_noise_float(p)`, `_vec3`; Worley `mx_worley_noise_float(p, jitter=1, style=0)`, `_vec2`, `_vec3(p, jitter, metric)`; `mx_unifiednoise2d/3d(type, ...)`; `triNoise3D(pos, speed, time)` (cheap); `checker(coord)`. Addons: `curlNoise`, `snoise`, `snoiseVec3`, `permute` from `three/addons/tsl/math/curlNoise.js`, `voronoi2d/3d` from `three/addons/tsl/math/voronoiNoise.js`, `bayer` from `.../Bayer.js`.
 
 **MaterialX helpers:** `mx_hsvtorgb mx_rgbtohsv mx_srgb_texture_to_lin_rec709 mx_aastep mx_ramplr mx_ramptb mx_ramp4 mx_splitlr mx_splittb mx_transform_uv(scale, offset, uv) mx_place2d mx_rotate2d(deg) mx_rotate3d(deg, axis) mx_heighttonormal(height, scale, uv) mx_safepower mx_contrast mx_smoothstep mx_add/subtract/multiply/divide/modulo/power mx_atan2 mx_timer mx_frame mx_invert mx_ifgreater/ifgreatereq/ifequal mx_separate`. Rotation units here are degrees, unlike `rotate`/`rotateUV` (radians).
 
-**Shapes / procedural:** `shapeCircle(coord)`, `circle(scale, softness, coord)`, `checker`, `parabola`, `barrelMask`, `scanlines`, `triplanarTexture`.
+**Shapes / procedural:** `shapeCircle(coord)`, `checker`, `parabola`, `triplanarTexture`. Addons: `circle(scale, softness, coord)` from `three/addons/tsl/display/Shape.js`, `barrelMask`, `scanlines` from `three/addons/tsl/display/CRT.js`.
 
 **Remap, packing:** `remap`, `remapClamp`, `packSnorm2x16 unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packHalf2x16 unpackHalf2x16 packSnorm4x8 unpackSnorm4x8 packUnorm4x8 unpackUnorm4x8 pack4xI8 pack4xU8 (+Clamp) unpack4xI8 unpack4xU8 dot4I8Packed dot4U8Packed`; r188: `packNormalToOctahedral(n)` (vec2 in [-1,1]) / `unpackOctahedralToNormal(vec2)`.
 
 **Render-to-texture:** `rtt(node, w?, h?, { type, autoUpdate, resolutionScale, wrapS, wrapT, minFilter, magFilter, generateMipmaps, depthBuffer })` returns a TextureNode; `.sample(uv)`; `autoUpdate: false` bakes once; `convertToTexture(node)`; `passTexture(pass, tex)`.
 
-**Post-processing nodes** (`three/addons/tsl/display/*`, each file exports its function): `bloom gaussianBlur boxBlur hashBlur radialBlur bilateralBlur depthAwareBlur dof film dotScreen rgbShift sobel sharpen afterImage lut3D lensflare chromaticAberration fxaa smaa taau traa fsr1 ao ssr ssgi sss godrays motionBlur outline transition denoise ssaaPass pixelationPass retroPass anaglyphPass stereoPass parallaxBarrierPass toonOutlinePass oitPass`; `premultipliedGaussianBlur` is **[deprecated since r180]** (use `gaussianBlur(..., { premultipliedAlpha: true })`). Core in `three/tsl`: `pass(scene, camera, opts)`, `depthPass`, `mrt({...})`, `renderOutput`, `viewportSharedTexture`. Example:
+**Post-processing nodes** (`three/addons/tsl/display/*`, each file exports its function): `bloom gaussianBlur boxBlur hashBlur radialBlur bilateralBlur depthAwareBlur dof film dotScreen rgbShift sobel sharpen afterImage lut3D lensflare chromaticAberration fxaa smaa taau traa fsr1 ao ssr ssgi sss godrays motionBlur outline transition denoise ssaaPass pixelationPass retroPass anaglyphPass stereoPass parallaxBarrierPass oitPass`; `premultipliedGaussianBlur` is **[deprecated since r180]** (use `gaussianBlur(..., { premultipliedAlpha: true })`). Core in `three/tsl`: `pass(scene, camera, opts)`, `depthPass`, `toonOutlinePass`, `mrt({...})`, `renderOutput`, `viewportSharedTexture`. Example:
 
 ```js
 const rp = new THREE.RenderPipeline(renderer);
@@ -659,14 +660,14 @@ scenePass.setMRT(mrt({ output, normal: normalView }));          // optional
 rp.outputNode = scenePass.add(bloom(scenePass, 0.8, 0.2, 0.9)); // render with rp.render() instead of renderer.render()
 ```
 
-`PassNode` helpers: `getTextureNode(name?) getDepthNode() getLinearDepthNode() getViewZNode() setResolutionScale(s) setMRT(mrt)`.
+`PassNode` helpers: `getTextureNode(name?) getTextureNode('depth') getLinearDepthNode() getViewZNode() setResolutionScale(s) setMRT(mrt)`.
 
 ---
 
 ## 19. Context, naming, caching, sub-builds, events
 
 ```js
-node.setName('wavePattern')      // readable shader var / uniform name (setName(node, name)). label() is deprecated since r179
+node.setName('wavePattern')      // names the uniform / buffer attribute inside node and returns a new node: use the return value. A shader variable gets its name from .toVar('name'). label() is deprecated since r179
 node.context({ getUV: () => myUV })     // cascade config down the sub-graph
 material.contextNode = ...              // material-wide; also pass.contextNode, renderer.contextNode
 ```
@@ -693,7 +694,7 @@ Events (register **inside an Fn**, executed on the CPU; the callback receives th
 OnFrameUpdate(cb)  OnBeforeFrameUpdate(cb)          // per animation frame
 OnMaterialUpdate(cb)  OnBeforeMaterialUpdate(cb)    // when a material using this graph is rendered
 OnObjectUpdate(cb)  OnBeforeObjectUpdate(cb)  OnAfterObjectUpdate(cb)   // per object draw
-OnBeforeRenderPipeline(cb)  OnAfterRenderPipeline(cb)
+OnBeforeRenderPipeline(cb)  OnAfterRenderPipeline(cb)   // only inside the Fn graph of a RenderPipeline outputNode; cb gets no argument
 const main = Fn(() => {
   const k = uniform(0);
   OnMaterialUpdate(({ time }) => { k.value = Math.sin(time); });
@@ -715,7 +716,7 @@ material.colorNode = wavy({ pos: positionLocal, t: time });   // named OR positi
 const g = glslFn(`vec3 wavy( vec3 pos, float t ) { return vec3( sin( pos.x + t ) ); }`);   // WebGL backend only
 wgslFn(code, [includedFnNodes])       // dependencies; helper fns are injected once
 // texture + sampler params:  fn f( tex: texture_2d<f32>, s: sampler, uv: vec2<f32> ) ...   call f({ tex: texNode, s: texNode, uv: uv() })
-code(src, includes, 'wgsl'|'glsl'|'js')   wgsl(src, includes)  glsl(src, includes)  js(src, includes)   // raw CodeNode, call via .call()
+code(src, includes, 'wgsl'|'glsl'|'js')   wgsl(src, includes)  glsl(src, includes)  js(src, includes)   // raw CodeNode: not callable, pass it in the includes array of wgslFn/glslFn
 expression('discard' | 'ivec2(1,2)', 'ivec2')                                                        // inline snippet
 ```
 
@@ -733,7 +734,7 @@ GLSL -> TSL map: `gl_Position` -> `modelViewProjection` or `material.vertexNode`
 const wave = sin(uv().x.mul(10).add(time)).debug();                    // logs generated shader flow up to this node
 node.debug((builder, snippet) => console.log(builder.shaderStage, snippet));
 const nameIt = expr.toVar('debugVal');                                 // find it in the generated source
-expr.setName('foo');                                                   // named var/uniform
+u.setName('foo');                                                      // named uniform (u = a uniform node); an expression is named with .toVar('foo')
 await renderer.debug.getShaderAsync(scene, camera, mesh)               // -> { vertexShader, fragmentShader } (WGSL/GLSL source strings); also renderer.debug.checkShaderErrors / onShaderError / onNodeBuilderCreated
 renderer.inspector = new Inspector();                                  // import { Inspector } from 'three/addons/inspector/Inspector.js'
 node.toInspector('Water / Depth', n => n.oneMinus());                  // show in Inspector panel
@@ -763,7 +764,7 @@ Tips:
 10. **Starting a chain on a JS number.** `1.div(x)` fails; write `float(1).div(x)` (or `x.reciprocal()`).
 11. **Reading/replacing the wrong slot.** `colorNode` replaces `color`+`map`; to modulate use `materialColor.mul(...)`. `normalNode` replaces `normalMap`/`bumpMap`. Physical slots (`clearcoatNode`, `sheenNode`...) only act if the feature is enabled (`clearcoat > 0` or the node set).
 12. **Derivatives / implicit-LOD texture sampling in branches.** Use `.level()`, `.grad()`, or `.uniformFlow()`. Also `dFdx` in the vertex stage is invalid.
-13. **Sampling the same TextureNode with new UVs through `.uv()`.** It mutates the node. Use `tex.sample(uvNode)`. For another context for the same node use `.isolate()`.
+13. **Sampling the same TextureNode with new UVs by assigning `tex.uvNode`.** It mutates the node (there is no `.uv()` method in r188). Use `tex.sample(uvNode)`. For another context for the same node use `.isolate()`.
 14. **Using WebGL-only or WebGPU-only code unknowingly.** `wgslFn`, storage buffers writes in vertex/fragment, atomics, storage textures, `subgroup*` need the WebGPU backend; `glslFn` needs the WebGL backend. `three/webgpu` falls back to WebGL2 when WebGPU is unavailable (`new WebGPURenderer({ forceWebGL: true })` forces it).
 15. **Forgetting init for compute / using removed APIs.** `renderer.compute()` before init returns a Promise (warns); `await renderer.init()` first or `computeAsync`. `renderAsync`/`clearAsync` are deprecated since r181. `PostProcessing` -> `RenderPipeline`. Old `instance(count, matrix, color)` signature is gone: `instance(matricesAttr, colorsAttr?)`, and `InstancedMesh` is handled automatically by the material.
 

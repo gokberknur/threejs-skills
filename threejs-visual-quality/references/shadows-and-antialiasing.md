@@ -34,7 +34,7 @@ Constants: `BasicShadowMap=0, PCFShadowMap=1, PCFSoftShadowMap=2 (removed), VSMS
 | `BasicShadowMap` | Hard, jagged, pixelated | Cheapest | `shadow.radius` has no effect. Needed for custom shaders that read raw depth |
 | `PCFShadowMap` (default) | Filtered hard shadow; in r188 hardware 4-tap PCF x 5 Vogel-disk taps scaled by `shadow.radius` | Low-medium | Best default. Raise `radius` 1 -> 3-5 to soften (banding above ~6 at 1024 maps) |
 | `PCFSoftShadowMap` | -- | -- | **Deprecated constant, feature removed.** Setting it logs "has been removed" and uses PCF (WebGLRenderer, WebGPURenderer). Do not use |
-| `VSMShadowMap` | Softest, blurred, penumbra-like (Gaussian blur via `radius` + `blurSamples`) | Medium-high (extra blur passes, RG half-float maps) | Light bleeding, can look "floating". All receivers also render into the map (`receiveShadow` objects cast). **Not supported for PointLights** (warns; use PCF/Basic) |
+| `VSMShadowMap` | Softest, blurred, penumbra-like (Gaussian blur via `radius` + `blurSamples`) | Medium-high (extra blur passes, RG half-float maps) | Light bleeding, can look "floating". All receivers also render into the map (`receiveShadow` objects cast). **Not supported for PointLights**: `WebGLRenderer` warns and draws no shadow for that light, `WebGPURenderer` silently uses its PCF point filter (use PCF/Basic) |
 
 ```js
 renderer.shadowMap.type = THREE.PCFShadowMap;        // or VSMShadowMap / BasicShadowMap
@@ -206,7 +206,7 @@ WebGPU TRAA (temporal reprojection with velocity):
 ```js
 import { pass, mrt, output, velocity } from 'three/tsl';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
-const sp = pass(scene, camera);
+const sp = pass(scene, camera, { samples: 0 });   // no MSAA on this pass: with `antialias: true` TRAA's depth copy fails on WebGPU
 sp.setMRT(mrt({ output, velocity }));
 rp.outputNode = traa(sp.getTextureNode('output'), sp.getTextureNode('depth'), sp.getTextureNode('velocity'), camera);
 // traa.useSubpixelCorrection, depthThreshold, edgeDepthDiff, maxVelocityLength

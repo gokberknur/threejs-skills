@@ -250,7 +250,7 @@ class GlowMaterial extends THREE.MeshStandardNodeMaterial {
     roughness.assign( roughness.mul( 0.5 ) );         // import { roughness } from 'three/tsl'; edit the evaluated value
   }
   setupOutput( builder, outputNode ) {
-    return super.setupOutput( builder, outputNode ).add( vec4( this._glow.mul( 0.1 ), 0 ) );
+    return super.setupOutput( builder, outputNode ).add( vec4( vec3( this._glow.mul( 0.1 ) ), 0 ) );
   }
 }
 ```

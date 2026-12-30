@@ -46,7 +46,7 @@ new GLTFLoader().load('Soldier.glb', (gltf) => {
   scene.add(gltf.scene);
   mixer = new THREE.AnimationMixer(gltf.scene);       // root = object whose descendants the tracks name
   const clip = THREE.AnimationClip.findByName(gltf.animations, 'Run');
-  mixer.clipAction(clip).play();                      // or mixer.clipAction('Run') by name
+  mixer.clipAction(clip).play();                      // by name, mixer.clipAction('Run'), only after gltf.scene.animations = gltf.animations
 });
 
 renderer.setAnimationLoop(() => {
@@ -70,7 +70,7 @@ const a = mixer.clipAction(clip);
 a.setLoop(THREE.LoopOnce, 1);   // LoopRepeat (default, Infinity reps) | LoopOnce | LoopPingPong
 a.clampWhenFinished = true;     // hold last frame; otherwise the action is disabled at the end (enabled=false) and pose snaps back
 a.timeScale = -1;               // negative = reverse; 0 = pause (a.paused = true also pauses)
-a.setEffectiveTimeScale(1);     // sets timeScale AND clears paused effect; use when re-enabling after crossFade
+a.setEffectiveTimeScale(1);     // sets timeScale and stops warping (a paused action stays paused); use when re-enabling after crossFade
 a.setEffectiveWeight(1);        // sets weight 0..1 (also disables fading)
 a.setDuration(2);               // retime one loop to 2s (changes timeScale)
 a.startAt(mixer.time + 1);      // delayed start, in mixer.time
@@ -234,7 +234,7 @@ Dispose per skinned mesh: `mesh.skeleton.dispose()` (frees bone texture) in addi
 
 ## 10. Retargeting
 
-Apply a clip authored for skeleton A onto skeleton B with different bone names/rest poses (`webgpu_animation_retargeting.html`, Mixamo -> ReadyPlayer):
+Apply a clip authored for skeleton A onto skeleton B with different bone names/rest poses (`webgpu_animation_retargeting.html`; Mixamo -> ReadyPlayer in `webgpu_animation_retargeting_readyplayer.html`):
 
 ```js
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -262,7 +262,7 @@ mixer.clipAction(clip).play();
 
 ```js
 // BufferGeometry side
-geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(arrA, 3), ...];
+geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(arrA, 3) /* , more targets */];
 geometry.morphTargetsRelative = false;   // absolute positions (glTF loaders set relative=true)
 const mesh = new THREE.Mesh(geometry, material);   // Mesh builds morphTargetInfluences / morphTargetDictionary
 mesh.morphTargetInfluences[0] = 0.5;               // 0..1 (can exceed); Array<number>

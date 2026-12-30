@@ -62,7 +62,7 @@ renderer.setAnimationLoop(() => {
 ```
 
 - `update()` returns/does work only when needed, but must be called every frame when `enableDamping` or `autoRotate` is on. Without damping, call it after any programmatic change to camera/target.
-- Events: `controls.addEventListener('change' | 'start' | 'end', fn)`. `change` is the hook for render-on-demand (`rendering-on-demand` manual): re-render only when it fires (with damping you still need the loop or keep calling `update()` until settled).
+- Events: `controls.addEventListener(type, fn)` with type `'change'`, `'start'` or `'end'`. `change` is the hook for render-on-demand (`rendering-on-demand` manual): re-render only when it fires (with damping you still need the loop or keep calling `update()` until settled).
 - State: `saveState()`, `reset()` (restores `target0/position0/zoom0`), `getDistance()`, `getPolarAngle()`, `getAzimuthalAngle()`; imperative moves: `rotateLeft(a)`, `rotateUp(a)`, `pan(dx,dy)`, `dollyIn(s)`, `dollyOut(s)`.
 - Camera `up` other than +Y is supported (OrbitControls takes `camera.up` at construction time; set `camera.up` before constructing).
 - `MapControls` (`import { MapControls } from 'three/addons/controls/MapControls.js'`) = OrbitControls with `mouseButtons {LEFT: PAN, MIDDLE: DOLLY, RIGHT: ROTATE}`, `touches {ONE: PAN, TWO: DOLLY_ROTATE}`, `screenSpacePanning = false`.
@@ -116,7 +116,7 @@ const fp = new FirstPersonControls(camera, renderer.domElement);
 fp.movementSpeed = 5; fp.lookSpeed = 0.1; fp.lookVertical = true; fp.constrainVertical = true;
 fp.verticalMin = 1.0; fp.verticalMax = 2.0; fp.autoForward = false; fp.heightSpeed = false;
 fp.lookAt(0, 0, 0);       // sets orientation (x|Vector3,y,z)
-// loop: fp.update(deltaSeconds);  on resize: fp.handleResize();
+// loop: fp.update(deltaSeconds);
 ```
 Look is driven by pointer drag (`mouseDragOn` is true while a pointer is down); WASD/arrows/R/F move.
 
@@ -167,12 +167,12 @@ tc.setColors(0xff0000, 0x00ff00, 0x0000ff, 0xffff00);
 
 tc.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; });   // property-change event "<prop>-changed"
 tc.addEventListener('objectChange', () => {});     // object transformed
-tc.addEventListener('mouseDown' | 'mouseUp' | 'change', fn);
+tc.addEventListener('change', fn);                 // also 'mouseDown', 'mouseUp'
 tc.detach();  tc.reset();  tc.dragging /* readonly */;
 tc.getRaycaster();
 ```
 
-- Pre-r169 code did `scene.add(transformControls)`; in r188 that throws or silently shows nothing. Use `scene.add(tc.getHelper())`.
+- Pre-r169 code did `scene.add(transformControls)`; in r188 that logs the error `THREE.Object3D.add: object not an instance of THREE.Object3D.` and adds nothing. Use `scene.add(tc.getHelper())`.
 - Re-render on `change` if you render on demand. The gizmo must be rendered by the same camera as `tc.camera`; if you swap cameras set `tc.camera = newCamera`.
 - Must disable your OrbitControls while `dragging` (`dragging-changed` handler above) or the camera also orbits.
 - Does not transform the camera. Keyboard shortcuts (W/E/R, Shift snap) are demo code in `misc_controls_transform`, not part of the class.
@@ -327,7 +327,7 @@ No materials/geometries/lighting, no depth interplay with WebGL. To composite wi
 - Distinguish click vs drag: store `pointerdown` position, treat `pointerup` within ~4px as a click, otherwise orbit drag will also "click" objects.
 - Coordinates: always relative to the canvas via `getBoundingClientRect()`; pixel-ratio is irrelevant for NDC, relevant for GPU-picking pixel coordinates (`canvas.width / rect.width`).
 - Keyboard on a canvas needs focus: `<canvas tabindex="0">` plus `canvas:focus { outline: none }` (tabindex 0+ makes it focusable; default canvas ignores key events). Or listen on `window`. `OrbitControls.listenToKeyEvents(window)`.
-- Resize: on `resize` (or ResizeObserver) update `camera.aspect`, `camera.updateProjectionMatrix()`, `renderer.setSize(w, h, false)` when CSS sizes the canvas, `labelRenderer.setSize`, and `trackball.handleResize()` / `firstPerson.handleResize()` where applicable. OrbitControls needs nothing.
+- Resize: on `resize` (or ResizeObserver) update `camera.aspect`, `camera.updateProjectionMatrix()`, `renderer.setSize(w, h, false)` when CSS sizes the canvas, `labelRenderer.setSize`, and `trackball.handleResize()` where applicable. OrbitControls needs nothing.
 - Screenshot: `canvas.toBlob(...)` returns a black image because the drawing buffer is cleared after presentation. Fix: call `renderer.render(scene, camera)` immediately before `toBlob/toDataURL` in the same task, or create the renderer with `preserveDrawingBuffer: true` (WebGL only, costs performance). For WebGPURenderer render then read the canvas the same way or use `readRenderTargetPixelsAsync` on a render target.
 - Paint-style accumulation: `new WebGLRenderer({ canvas, preserveDrawingBuffer: true, alpha: true })` and `renderer.autoClearColor = false`; resizing still clears.
 - Transparent canvas over page content: `new WebGLRenderer({ alpha: true, premultipliedAlpha: false })` (three.js defaults canvas to premultipliedAlpha true while materials output non-premultiplied) and do not set `scene.background`; `renderer.setClearColor(0x000000, 0)`. Page element behind the canvas: `canvas { position: fixed; z-index: -1 }` for a live-animation page background (manual `tips`).

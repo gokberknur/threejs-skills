@@ -65,6 +65,7 @@ rp.outputNode = color;                                           // compose node
 // rp.needsUpdate = true            -> after replacing outputNode
 renderer.setAnimationLoop(() => rp.render());                    // not renderer.render()
 ```
+`antialias: true` makes every `pass()` 4x MSAA (`options.samples` defaults to `renderer.samples`). On the WebGPU backend, SSR and TRAA fail validation when their depth comes from a multisampled pass: give that pass `{ samples: 0 }`, or create the renderer without `antialias`. The WebGL 2 backend runs them with a multisampled pass too.
 `mrt({ output, emissive, velocity, normal: packNormalToRGB(normalView), ... })` via `scenePass.setMRT(...)` produces extra attachments in ONE render; read them with `getTextureNode(name)`; depth is free (`'depth'`), `getLinearDepthNode()`, `getViewZNode()`. Reduce bandwidth: `scenePass.getTexture('normal').type = THREE.UnsignedByteType` (pack normals with `packNormalToRGB`/`unpackRGBToNormal`, wrap with `sample(uv => ...)`); the `output` attachment takes its type from `pass(scene, camera, { type })` (r188), and attachments created afterwards copy it. `pass(scene, camera).setResolutionScale(.25)`, `.setLayers(layers)`, `.contextNode` (`builtinAOContext`, `builtinIndirectDiffuseContext`, `builtinIndirectSpecularContext`; `builtinGIContext` was removed in r188).
 
 ### Equivalent map
@@ -142,7 +143,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 // order: pre-pass -> SSR -> beauty -> SMAA
-const pre = pass(scene, camera); pre.transparent = false;
+const pre = pass(scene, camera, { samples: 0 }); pre.transparent = false; // samples 0: SSR fails on a multisampled pre-pass (WebGPU backend)
 pre.setMRT(mrt({ output: packNormalToOctahedral(normalView), metalrough: vec2(metalness, roughness), velocity: vec3(velocity, velocityViewZ) }));
 const preNormal = pre.getTextureNode(), preDepth = pre.getTextureNode('depth'), mr = pre.getTextureNode('metalrough');
 const nTex = pre.getTexture('output'); nTex.format = THREE.RGFormat; nTex.minFilter = nTex.magFilter = THREE.NearestFilter; // octahedral normals cannot be filtered
@@ -207,11 +208,11 @@ const vig = new ShaderPass(VignetteShader); vig.uniforms.offset.value = 1.0; vig
 const ca  = new ShaderPass(RGBShiftShader); ca.uniforms.amount.value = 0.0015; composer.addPass(ca);
 ```
 (`three/addons/shaders/VignetteShader.js`, `RGBShiftShader.js`, `FilmPass` from `postprocessing/FilmPass.js`.)
-WebGPU (all in `three/addons/tsl/display/`): `film(inputNode, intensityNode, uvNode)`, `vignette(color, intensity = .4, smoothness = .5, coord)` (`three/addons/tsl/display/CRT.js`, with `scanlines`, `barrelUV`), `chromaticAberration(node, strength = 1, center = null, scale = 1.1)`, `sharpen(node, sharpness, denoise)`, `rgbShift(node, amount, angle)`, `dotScreen`, `sobel`, `bleach`, `sepia`, `scanlines`, `radialBlur`.
+WebGPU (all in `three/addons/tsl/display/`): `film(inputNode, intensityNode, uvNode)`, `vignette(color, intensity = .4, smoothness = .5, coord)` (`three/addons/tsl/display/CRT.js`, with `scanlines`, `barrelUV`), `chromaticAberration(node, strength = 1, center, scale = 1.1)` (pass `center`, e.g. `vec2(0.5)`: its `null` default throws in r188), `sharpen(node, sharpness, denoise)`, `rgbShift(node, amount, angle)`, `dotScreen`, `sobel`, `bleach`, `sepia`, `scanlines`, `radialBlur`.
 ```js
 rp.outputColorTransform = false;
 let o = renderOutput(bloomed);
-o = chromaticAberration(o, 0.6);
+o = chromaticAberration(o, 0.6, vec2(0.5));   // center is required: the null default throws
 o = vignette(o, 0.35, 0.5);       // exported by CRT.js
 rp.outputNode = film(o, 0.15);
 ```
@@ -271,7 +272,7 @@ WebGL `Sky` (uniforms): `rayleigh` 3 (blue scatter; 0.5-4; high = deep blue, low
 ```js
 const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
 sky.material.uniforms.sunPosition.value.copy(sun);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.1 ~ 0.5; // sky radiance is huge
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.5; // 0.1-0.5: sky radiance is huge
 ```
 WebGPU `SkyMesh`: same params as nodes: `sky.mieCoefficient.value = 0.0075; sky.rayleigh.value = 2; sky.sunPosition.value.copy(sun); sky.cloudCoverage.value; showSunDisc.value`. Bake to PMREM (`fromScene`) for lighting. r188: `sky.skyNode`, or `sky(directionNode)` from `SkyMesh.js`, samples the same sky by direction (e.g. as a `colorNode` when rendering an environment map). Examples `webgl_shaders_sky`, `webgpu_sky`.
 
@@ -288,7 +289,7 @@ WebGPU `WaterMesh` (`objects/WaterMesh.js`, options `resolutionScale 0.5, waterN
 - Physical: `MeshPhysicalMaterial.transmission` (PBR file); `renderer.transmissionResolutionScale` (WebGL).
 - WebGPU `backdropNode` / `backdropAlphaNode` on node materials sample the already-rendered scene behind the surface (like transmission, but fully programmable):
 ```js
-import { viewportSharedTexture, viewportSafeUV, screenUV, grayscale, saturation } from 'three/tsl';
+import { viewportSharedTexture, viewportSafeUV, screenUV, grayscale, saturation, float } from 'three/tsl';
 const m = new THREE.MeshBasicNodeMaterial({ transparent: true });
 m.backdropNode = saturation(viewportSharedTexture().rgb, 10);           // post-filter whatever is behind
 m.backdropNode = viewportSharedTexture(viewportSafeUV(screenUV.add(distortion))).rgb; // refraction
@@ -340,7 +341,7 @@ composer.addPass(new OutputPass());
 WebGPU:
 ```js
 renderer.toneMapping = THREE.NeutralToneMapping;
-const pre = pass(scene, camera, { type: THREE.UnsignedByteType }); pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
+const pre = pass(scene, camera, { type: THREE.UnsignedByteType, samples: 0 }); pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity })); // samples 0: TRAA needs single-sample depth
 pre.getTexture('velocity').type = THREE.HalfFloatType;
 const nrm = sample(uv => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
 const depth = pre.getTextureNode('depth');
@@ -391,7 +392,7 @@ WebGPU:
 ```js
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
 scene.fogNode = fog(color(0xcfe0ff), exponentialHeightFogFactor(uniform(0.004), uniform(30)));
-const sp = pass(scene, camera);
+const sp = pass(scene, camera, { samples: 0 });    // TRAA needs single-sample depth
 sp.setMRT(mrt({ output, velocity }));
 const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth');
 const gr = godrays(depth, camera, sunLight);       // sunLight: DirectionalLight casting shadows (SunLight is not in the godrays type list)

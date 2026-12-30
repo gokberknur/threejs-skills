@@ -252,7 +252,7 @@ Not supported with `VSMShadowMap`. Static-frustum alternative to CSM (cascades f
 
 ### From an HDR equirect (best quality)
 ```js
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';       // also RGBELoader.js, EXRLoader.js, UltraHDRLoader.js
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';       // also EXRLoader.js, UltraHDRLoader.js
 const hdr = await new HDRLoader().loadAsync('studio_2k.hdr');
 hdr.mapping = THREE.EquirectangularReflectionMapping;
 scene.environment = hdr;           // WebGL converts equirect to PMREM internally (cached); explicit PMREM below gives control
@@ -347,7 +347,7 @@ Rules: only `MeshStandardMaterial`/`MeshPhysicalMaterial` respond; no shadows; n
 ## 12. Baked light maps and AO
 
 ```js
-material.lightMap = bakedTexture;        // adds baked light to indirect; works in Basic/Lambert/Phong/Standard/Physical
+material.lightMap = lightTexture;        // adds baked light to indirect; works in Basic/Lambert/Phong/Standard/Physical
 material.lightMapIntensity = 1;
 material.aoMap = aoTexture;              // ambient occlusion, affects indirect only
 material.aoMapIntensity = 1;             // range [0,1]; above 1 gives artifacts in strongly occluded areas

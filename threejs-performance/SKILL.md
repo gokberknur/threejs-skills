@@ -13,13 +13,13 @@ Performance work is diagnosis first, technique second. Most three.js slowness is
 import Stats from 'three/addons/libs/stats.module.js';   // FPS/ms panel
 const stats = new Stats(); document.body.append(stats.dom);
 // in loop: stats.update();
-console.log(renderer.info.render);   // { calls, triangles, points, lines, frame }
-console.log(renderer.info.memory);   // { geometries, textures }  (WebGL also: programs)
+console.log(renderer.info.render);   // WebGL: { calls, triangles, points, lines, frame }; WebGPU: { drawCalls, frameCalls, triangles, points, lines, calls }
+console.log(renderer.info.memory);   // WebGL: { geometries, textures } (programs: renderer.info.programs); WebGPU: also programs, renderTargets, sizes in bytes, total
 ```
 
 - WebGPURenderer: `renderer.inspector = new Inspector()` (`three/addons/inspector/Inspector.js`) gives per-pass GPU timings, memory, parameters. For your own GPU timings use `GPUTimer` (r188, exported from `three/webgpu`): `timer.begin()`, then `renderer.render()` or `renderer.compute()`, then `const gpu = await timer.end()`; `gpu.delta` is the GPU time in ms, and `gpu` is `null` when the backend has no timestamp queries. Removed in r188: the `trackTimestamp` option, `renderer.resolveTimestampsAsync()` (both only log a warning now) and `renderer.info.render.timestamp` / `renderer.info.compute.timestamp`.
 - Chrome DevTools Performance panel: long yellow (scripting) frames = CPU bound; GPU track saturated = GPU bound. Quick test: shrink the window to a quarter. FPS rises → fill-rate/fragment bound. Unchanged → CPU/draw-call or vertex bound.
-- `renderer.info.render.calls` is the number of draw calls per frame. Rule of thumb: desktop fine under ~1000, mobile under ~200-300. `triangles` over a few million on mobile is vertex bound.
+- `renderer.info.render.calls` is the number of draw calls per frame on WebGLRenderer. On WebGPURenderer read `render.drawCalls`; there `calls` is a running total of render calls. Rule of thumb: desktop fine under ~1000, mobile under ~200-300. `triangles` over a few million on mobile is vertex bound.
 
 ## 2. Bottleneck → fix table
 
@@ -51,7 +51,8 @@ console.log(renderer.info.memory);   // { geometries, textures }  (WebGL also: p
 ```js
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.autoUpdate = false;       // WebGL: set renderer.shadowMap.needsUpdate = true when casters move
+renderer.shadowMap.autoUpdate = false;       // WebGL: shadows are drawn only when needsUpdate is set
+renderer.shadowMap.needsUpdate = true;       // WebGL: set it once now, and again when casters move
 // WebGPURenderer: shadowMap has only enabled/type/transmitted; use light.shadow.autoUpdate = false + light.shadow.needsUpdate = true
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;   // tight fit; check with CameraHelper

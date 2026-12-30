@@ -123,3 +123,20 @@ that memory gets wrong:
 - An eval run can read `evals/evals.json` inside the skill folder. One r188
   run printed two assertion lines while grepping the skill. Point eval runs at
   a copy of the skill without `evals/`.
+- Reading the source did not catch broken snippets. Running the 421 runnable
+  code blocks of the digests in headless Chrome against the r188 build, on the
+  WebGPU backend and on the WebGL 2 fallback, found 46 that fail or that state
+  something the run disproves. The kinds: an import line that omits a name the
+  block uses, a call that throws (`chromaticAberration()` without `center`,
+  `array([0, 1, 2], 'uint')`), a name listed under `three/tsl` that only an
+  addon exports, and TRAA or SSR on a multisampled pass (`antialias: true`),
+  which fails validation on the WebGPU backend only. To repeat it, serve the
+  release checkout locally, wrap each block in a small page and fail the page
+  on any console warning.
+- The description (trigger) eval of skill-creator needs two kinds of
+  isolation. The installed copies of these skills answer first, so run the
+  nested `claude` with `--setting-sources project,local`. With more than one
+  worker, the runs also see each other's temporary copy of the skill in
+  `.claude/commands/` and pick one at random, so recall reads as about 1 in N
+  for N workers. Give each run its own project directory. With both in place
+  the four r188 descriptions passed every query, so they stayed as they were.

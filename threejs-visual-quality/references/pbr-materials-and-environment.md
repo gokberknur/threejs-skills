@@ -52,7 +52,7 @@ Default `MeshStandardMaterial`: `roughness = 1`, `metalness = 0`, `envMapIntensi
 - KTX2 (Basis): UASTC for normal maps/data (quality, ~4x smaller than PNG VRAM 8 bit/px), ETC1S for albedo (smallest). 
 ```js
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-const ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer); // WebGPURenderer: await detectSupportAsync(renderer)
+const ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer); // WebGPURenderer: same call, after await renderer.init()
 gltfLoader.setKTX2Loader(ktx2);
 ```
 - Max 2048 for most props, 4096 hero assets. Power-of-two not required in WebGL2/WebGPU but mipmaps are cheaper.
@@ -275,7 +275,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const renderer = new THREE.WebGPURenderer({ antialias: true });
+const renderer = new THREE.WebGPURenderer();   // no antialias: TRAA does the AA, and its depth copy fails on MSAA pass targets
 await renderer.init();
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;

@@ -283,7 +283,8 @@ Budget rules (rule of thumb unless stated):
    // WebGLRenderer: renderer-wide
    renderer.shadowMap.autoUpdate = false;
    renderer.shadowMap.needsUpdate = true;     // update on next render only; then it stays cached
-   // per light (both renderers): LightShadow.autoUpdate / needsUpdate
+   // or per light (both renderers): LightShadow.autoUpdate / needsUpdate. On WebGLRenderer use these instead of
+   // the two lines above: while renderer.shadowMap.autoUpdate is false, the light flag alone redraws nothing
    light.shadow.autoUpdate = false;
    light.shadow.needsUpdate = true;           // refresh when the scene changes
    ```

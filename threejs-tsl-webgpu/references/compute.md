@@ -182,8 +182,8 @@ import { textureStore, storageTexture, storageTexture3D, texture, texture3D, uve
 // write (statement)
 textureStore( tex, uvec2( x, y ), vec4( r, g, b, 1 ) ).toWriteOnly();
 
-// explicit access nodes (needed to read and write the same texture in different kernels)
-const wr = storageTexture( pingTex ).setAccess( NodeAccess.WRITE_ONLY );
+// explicit access nodes (needed to read and write the same texture in different kernels; one kernel reads one texture and writes the other)
+const wr = storageTexture( pongTex ).setAccess( NodeAccess.WRITE_ONLY );
 const rd = storageTexture( pingTex ).setAccess( NodeAccess.READ_ONLY );
 const c  = rd.load( ivec2( x, y ) );                      // texel load (no filtering)
 textureStore( wr, ivec2( x, y ), vec4( c.rgb.mul( 1.05 ), 1 ) );
@@ -552,8 +552,8 @@ Supported via emulation in `WebGLBackend.compute`: the kernel is compiled as a v
 
 Works: 1D numeric `count` kernels over storage buffers, `instanceIndex`, uniforms, `setPBO( true )` reads, `getArrayBufferAsync`, `GPUTimer` (needs `EXT_disjoint_timer_query_webgl2`).
 Does not work / ignored:
-- Array dispatch and `IndirectStorageBufferAttribute` (warn once; uses `node.count`).
-- Storage textures (`StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `textureStore`), `storageStruct()`.
+- Array dispatch (warns once; only the first value is used, as the invocation count) and `IndirectStorageBufferAttribute` (warns once; uses `node.count`).
+- Storage textures (`StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `textureStore`), `storageStruct()`, struct element buffers (`instancedArray( data, struct )`).
 - Atomics (no GLSL path), `workgroupArray` shared memory, barriers (emitted as comments, so algorithms relying on them are wrong), subgroup ops, 
 - `IndirectStorageBufferAttribute`, `geometry.setIndirect`.
 - Several official compute examples are explicitly flagged `TODO: Fix example with WebGL backend` (birds, water); others call `WebGPU.isAvailable()` and bail out (texture, bitonic, reduce).

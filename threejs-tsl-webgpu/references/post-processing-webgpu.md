@@ -116,7 +116,7 @@ A PassNode is itself a node (its color output); `scenePass.rgb`, `.a`, `.mul()`,
 | `setResolutionScale( s )` | pass renders at `s * renderer size` (honors pixel ratio). `setResolution`/`getResolution` **deprecated r181** |
 | `setSize( w, h )`, `setViewport(...)`, `setScissor(...)` | `null` = back to auto |
 | `setLayers( layers )` / `getLayers()` | render only objects on given `THREE.Layers`; default is the camera's layers (layer 0 style). Use to split opaque/transparent/mask passes (example `webgpu_deferred`). |
-| `transparent` (default `false`), `opaque` (default `true`) | set `pass.transparent = false` for a pre-pass that must ignore transparents (AO pre-pass); `pass.opaque = false` for a transparent-only pass |
+| `transparent` (default `true`), `opaque` (default `true`) | set `pass.transparent = false` for a pre-pass that must ignore transparents (AO pre-pass); `pass.opaque = false` for a transparent-only pass |
 | `overrideMaterial` | render the whole scene with one material (normals/depth/id passes) |
 | `contextNode` | node `ContextNode` applied to the pass, e.g. `scenePass.contextNode = builtinAOContext( aoTex.sample( screenUV ).r )`. Other builtins: `builtinShadowContext`, and since r188 `builtinIndirectDiffuseContext` (SSGI, VXGI) and `builtinIndirectSpecularContext` (SSR); they chain as methods |
 | `name` | for debugging |
@@ -387,7 +387,7 @@ renderPipeline.outputNode = traa( beautyPass.getTextureNode( 'output' ), depth, 
 - MRT (pre-pass): `output: packNormalToRGB( normalView )` (RGBA8), `velocity: vec3( velocity, velocityViewZ )`. `builtinIndirectDiffuseContext( diffuseNode )` takes a `vec4`: materials add the irradiance as is and scale their own occluded irradiance by one minus the coverage. Materials with `transparent` enabled are skipped. `builtinGIContext()` was removed in r188.
 - Uniforms: `sliceCount` (1..4), `stepCount` (1..32), `radius` (1..25), `thickness`, `giIntensity` (0..100), `aoIntensity` (0..4), `expFactor` (1..3), `backfaceLighting`, `useLinearThickness`, `useScreenSpaceSampling`. `useTemporalFiltering` (needs TRAA; otherwise needs manual denoise).
 - Denoise route (r188, `webgpu_postprocessing_ssgi_ballpool`): `temporalDenoise( vec4( giTex.rgb, aoTex.r ), { depth, normal: sceneNormal, camera, velocity: velocityTex, alpha: true } )` from `DenoiseNode.js`, then build the context from `denoiseNode.getTextureNode().sample( screenUV )` (GI in `.rgb`, AO in `.a`).
-- Disable MSAA on the pass when using TRAA (`scenePass.options.samples = 0`? see 8.1).
+- Disable MSAA on the pass when using TRAA: `pass( scene, camera, { samples: 0 } )` (see 8.1).
 
 ### 6.5 Screen-space shadows `sss()` M
 
@@ -453,7 +453,7 @@ FXAA chain: `outputColorTransform = false; outputNode = fxaa( renderOutput( scen
 | Grading | `bleach( color, opacity )` (`BleachBypass.js`), `sepia( color )` (`Sepia.js`); core TSL: `saturation`, `vibrance`, `hue`, `grayscale`, `luminance`, `cdl`, `posterize` | |
 | Dot screen | `dotScreen( input, angle = 1.57, scale = 1 )` | |
 | RGB shift | `rgbShift( input, amount = 0.005, angle = 0 )` | |
-| Chromatic aberration | `chromaticAberration( input, strength = 1.0, center = null, scale = 1.1 )` (`ChromaticAberrationNode.js`) | radial lens fringing; do after `renderOutput` |
+| Chromatic aberration | `chromaticAberration( input, strength = 1.0, center = null, scale = 1.1 )` (`ChromaticAberrationNode.js`) | radial lens fringing; do after `renderOutput`. Always pass `center` (e.g. `vec2( 0.5 )`): the `null` default throws in r188 |
 | Sobel | `sobel( renderOutput( scenePass ) )` | edges on display-referred color |
 | Bayer dither | `bayerDither( color, steps = 32 )`, `bayer16( uv )` from `three/addons/tsl/math/Bayer.js` | |
 | Pixelation | `pixelationPass( scene, camera, pixelSize = 6, normalEdgeStrength = 0.3, depthEdgeStrength = 0.4 )` | replaces `pass()`; example uses an orthographic camera; `pixelSize` is a plain number since r187 (nodes no longer accepted); set `pass.pixelSize = n` to change it at runtime |
@@ -467,7 +467,7 @@ FXAA chain: `outputColorTransform = false; outputNode = fxaa( renderOutput( scen
 
 | Function | Import | Signature | Notes |
 |---|---|---|---|
-| `gaussianBlur` | `GaussianBlurNode.js` | `( input, directionNode = null, sigma = 4, { premultipliedAlpha = false, resolutionScale = 1 } )` | two-pass separable; `directionNode` float/vec2 = radius scale. `premultipliedGaussianBlur()` helper exists. `.resolution` **deprecated**: use `resolutionScale` |
+| `gaussianBlur` | `GaussianBlurNode.js` | `( input, directionNode = null, sigma = 4, { premultipliedAlpha = false, resolutionScale = 1 } )` | two-pass separable; `directionNode` float/vec2 = radius scale. `premultipliedGaussianBlur()` is **deprecated** (r180, warns): use the `premultipliedAlpha: true` option. `.resolution` **deprecated**: use `resolutionScale` |
 | `bilateralBlur` | `BilateralBlurNode.js` | `( input, directionNode, sigma = 4, sigmaColor = 0.1 )` | edge-preserving |
 | `boxBlur` | `boxBlur.js` | `( tex, { size = 1, separation = 1, premultipliedAlpha } )` | cheap; Fn-style (returns node, no RT) |
 | `hashBlur` | `hashBlur.js` | `( tex, bluramount = 0.1, { repeats = 45, premultipliedAlpha } )` | stochastic, single pass; used for backdrop blur |
@@ -562,7 +562,7 @@ Core TSL blend helpers (`three/tsl`): `blendBurn`, `blendDodge`, `blendScreen`, 
 ### 7.2 Custom effect with `Fn`
 
 ```js
-import { Fn, vec4, screenUV, float } from 'three/tsl';
+import { Fn, vec2, vec4, screenUV, uniform } from 'three/tsl';
 const myEffect = ( input, amount ) => Fn( () => {
   const c = input.sample( screenUV );                       // TextureNode.sample( uv ): custom UV
   const d = input.sample( screenUV.add( vec2( 0.002, 0 ).mul( amount ) ) );

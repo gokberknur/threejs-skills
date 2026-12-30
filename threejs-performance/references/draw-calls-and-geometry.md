@@ -222,7 +222,7 @@ geometry.setAttribute('aHeight', new THREE.InstancedBufferAttribute(heights, 1))
 WebGPURenderer / TSL (`three/tsl`):
 
 ```js
-import { instancedBufferAttribute, instancedDynamicBufferAttribute, attribute } from 'three/tsl';
+import { instancedBufferAttribute, instancedDynamicBufferAttribute, attribute, positionLocal, vec3 } from 'three/tsl';
 
 const heightAttr = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
 material.positionNode = positionLocal.add(vec3(0, instancedBufferAttribute(heightAttr), 0));

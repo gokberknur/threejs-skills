@@ -471,7 +471,7 @@ m.positionNode = positionLocal.add(vec3(0, sin(time).mul(0.1), 0));
 | `ShadowMaterial` | `ShadowNodeMaterial` |
 | `ShaderMaterial` | none; use `NodeMaterial` with `fragmentNode`/`vertexNode`/`outputNode` |
 | (none) | `VolumeNodeMaterial` (raymarched volumes: `steps`, `scatteringNode`, `offsetNode`; r188 adds `scatteringEmissiveNode`, `scatteringAnisotropyNode`) |
-| (none, addon) | `WoodNodeMaterial` (`three/addons/materials/WoodNodeMaterial.js`; `fromPreset('walnut','gloss')`; genera teak, walnut, white_oak, pine, poplar, maple, red_oak, cherry, cedar, mahogany; finishes raw, matte, semigloss, gloss). In r188 source it extends `MeshPhysicalMaterial` and uses TSL internally (API page lists only an empty constructor). |
+| (none, addon) | `WoodNodeMaterial` (`three/addons/materials/WoodNodeMaterial.js`; `fromPreset('walnut','gloss')`; genera teak, walnut, white_oak, pine, poplar, maple, red_oak, cherry, cedar, mahogany; finishes raw, matte, semigloss, gloss). In r188 source it extends `MeshPhysicalMaterial` and uses TSL internally (API page lists only an empty constructor). WebGPU backend only: its noise function is a `wgslFn`, so on the WebGL 2 fallback it logs a TSL error and renders black. |
 
 ### Node slots (verified on `NodeMaterial.md`)
 

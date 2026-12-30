@@ -86,8 +86,8 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera)); // setAnimation
 ### Resize helper (HiDPI-correct, avoids blur)
 ```js
 function resize(renderer, camera) {
-  const c = renderer.domElement, w = c.clientWidth, h = c.clientHeight;   // CSS pixels
-  if (c.width !== w * renderer.getPixelRatio() || c.height !== h * renderer.getPixelRatio()) {
+  const c = renderer.domElement, w = c.clientWidth, h = c.clientHeight, pr = renderer.getPixelRatio();   // w, h in CSS pixels
+  if (c.width !== Math.floor(w * pr) || c.height !== Math.floor(h * pr)) {   // setSize floors the buffer size the same way
     renderer.setSize(w, h, false);        // false = do not touch canvas CSS size (let CSS drive it)
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -222,9 +222,9 @@ function render(time) {
     const off = bottom < 0 || top > renderer.domElement.clientHeight ||
                 right < 0 || left > renderer.domElement.clientWidth;
     if (off) continue;                          // skip rendering invisible views
-    const yUp = renderer.domElement.clientHeight - bottom;   // GL origin is bottom-left
-    renderer.setScissor(left, yUp, width, height);
-    renderer.setViewport(left, yUp, width, height);
+    const y = renderer.isWebGLRenderer ? renderer.domElement.clientHeight - bottom : top;   // WebGLRenderer: y from the bottom edge; WebGPURenderer: from the top
+    renderer.setScissor(left, y, width, height);
+    renderer.setViewport(left, y, width, height);
     fn(time * 0.001, rect);                     // inside: camera.aspect = w/h; updateProjectionMatrix(); renderer.render(scene, camera)
   }
   requestAnimationFrame(render);
@@ -237,10 +237,10 @@ Gotchas:
 - Scissor/viewport are in CSS pixels (renderer multiplies by pixel ratio).
 - Set each scene's `background` (opaque) or clear color per view; with scissor test the scene background only fills the scissor area.
 - Share geometries/materials/textures freely across scenes (one context).
-- Not in r188: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate` and `shadowMap.autoUpdate` are the real auto-update flags.
+- Not in r188: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate`, `light.shadow.autoUpdate` and (WebGLRenderer only) `renderer.shadowMap.autoUpdate` are the real auto-update flags.
 
 ### Solution B (WebGPURenderer): `CanvasTarget`
-One renderer drawing to several canvases: `const target = new THREE.CanvasTarget(canvas); renderer.setCanvasTarget(target); renderer.render(scene, camera);` (see `examples/webgpu_multiple_canvas.html`, `api/CanvasTarget.md`, `api/Renderer.md` `setCanvasTarget`/`getCanvasTarget`). Call `target.dispose()` when done.
+One renderer drawing to several canvases: `const target = new THREE.CanvasTarget(canvas); renderer.setCanvasTarget(target); renderer.render(scene, camera);` (WebGPU backend only: with the WebGL2 fallback the frame lands on the renderer's own canvas and the target canvas stays empty; see `examples/webgpu_multiple_canvas.html`, `api/CanvasTarget.md`, `api/Renderer.md` `setCanvasTarget`/`getCanvasTarget`). Call `target.dispose()` when done.
 
 ---
 
@@ -342,10 +342,10 @@ Parameter is `depth` (extrusion thickness; older docs say `height`). Heavy geome
 const material = new THREE.LineBasicMaterial({ color: 0x0000ff });       // or LineDashedMaterial
 const points = [new THREE.Vector3(-10, 0, 0), new THREE.Vector3(0, 10, 0), new THREE.Vector3(10, 0, 0)];
 const geometry = new THREE.BufferGeometry().setFromPoints(points);
-const line = new THREE.Line(geometry, material);     // open strip; LineLoop closes; LineSegments = pairs
+const line = new THREE.Line(geometry, material);     // open strip; LineLoop closes (WebGLRenderer only); LineSegments = pairs
 scene.add(line);
 ```
-- Not closed by default (`LineLoop` closes it). `LineSegments` draws pairs.
+- Not closed by default (`LineLoop` closes it; WebGLRenderer only: WebGPURenderer logs `Objects of type THREE.LineLoop are not supported`, so repeat the first point at the end of a `Line`). `LineSegments` draws pairs.
 - `linewidth` is ignored on most platforms (always 1 px). For thick lines use `Line2`/`LineMaterial`/`LineGeometry` from `three/addons/lines/` (WebGPU: `three/addons/lines/webgpu/Line2.js` with `Line2NodeMaterial`); `LineMaterial` needs `material.resolution.set(w, h)` updated on resize.
 - `LineDashedMaterial` needs `line.computeLineDistances()` after building geometry.
 - Growing line: pre-allocate (section 18) and use `setDrawRange`.
@@ -360,12 +360,12 @@ const v = new THREE.Vector3();
 function place(obj, elem) {
   obj.updateWorldMatrix(true, false);
   obj.getWorldPosition(v);
-  v.project(camera);                                         // NDC: x,y in [-1,1], z in [-1,1] (near..far)
+  v.project(camera);                                         // NDC: x,y in [-1,1]; z near..far is [-1,1], or [0,1] on the WebGPU backend
   const x = (v.x *  0.5 + 0.5) * canvas.clientWidth;
   const y = (v.y * -0.5 + 0.5) * canvas.clientHeight;
   elem.style.transform = `translate(-50%, -50%) translate(${x}px,${y}px)`;
   elem.style.zIndex = ((-v.z * 0.5 + 0.5) * 100000) | 0;     // nearer = on top
-  elem.style.display = Math.abs(v.z) > 1 ? 'none' : '';      // origin outside near/far (also hides behind camera)
+  elem.style.display = v.z > 1 || v.z < (camera.coordinateSystem === THREE.WebGPUCoordinateSystem ? 0 : -1) ? 'none' : '';   // origin outside near/far (also hides behind camera)
 }
 ```
 Markup: container `position:relative; overflow:hidden` holding the canvas and a `#labels{position:absolute;left:0;top:0;z-index:0}` div (z-index 0 creates a stacking context so label z-indices do not leak into the page); label `div{position:absolute;white-space:nowrap;user-select:none;pointer-events:none}`.
@@ -594,7 +594,7 @@ class Component { constructor(gameObject) { this.gameObject = gameObject; } upda
 | Camera | `fov`, `aspect`, `near`, `far`, `zoom`, ortho bounds | `camera.updateProjectionMatrix()` |
 | InstancedMesh | `setMatrixAt` / `setColorAt` | `instancedMesh.instanceMatrix.needsUpdate = true` / `instanceColor.needsUpdate = true`; `computeBoundingBox()/computeBoundingSphere()` for culling & raycast |
 | SkinnedMesh | animated bones | `computeBoundingBox()/computeBoundingSphere()` account for skeleton |
-| Lights / shadow | light property values | automatic; shadow map re-renders each frame unless `renderer.shadowMap.autoUpdate = false` then `renderer.shadowMap.needsUpdate = true`; changing `castShadow` or shadow type needs `material.needsUpdate` |
+| Lights / shadow | light property values | automatic; shadow map re-renders each frame unless `light.shadow.autoUpdate = false` then `light.shadow.needsUpdate = true` (WebGLRenderer also has `renderer.shadowMap.autoUpdate`/`needsUpdate` for all lights; WebGPURenderer ignores those); changing `castShadow` or shadow type needs `material.needsUpdate` |
 | Renderer size | window resize | `renderer.setSize`, then camera update |
 | Lights added/removed | count change | triggers shader rebuild (WebGL): avoid per-frame; use intensity 0 instead |
 

@@ -141,8 +141,8 @@ Why: `Clock.getDelta()` mutates state on every call, so two calls per frame give
 const timer = new THREE.Timer();
 timer.connect(document);              // Page Visibility API: no giant delta after tab was hidden
 
-renderer.setAnimationLoop((timestamp) => {
-  timer.update(timestamp);            // ms; omit -> performance.now()
+renderer.setAnimationLoop(() => {
+  timer.update();                     // or update(timestamp) in ms; the first delta is then negative when that timestamp predates the Timer
   const dt = timer.getDelta();        // seconds, scaled by timescale
   const t  = timer.getElapsed();      // seconds
   mixer.update(dt);
@@ -507,13 +507,12 @@ const rt = new THREE.WebGLRenderTarget(512, 512, {
 });
 const rtCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 5);     // aspect = render target's, not the canvas's
 const rtScene = new THREE.Scene();
+material.map = rt.texture;                                       // use result (assign before the material's first render, or set material.needsUpdate)
 
 renderer.setRenderTarget(rt);
 renderer.render(rtScene, rtCamera);
 renderer.setRenderTarget(null);                                  // back to canvas
 renderer.render(scene, camera);
-
-material.map = rt.texture;                                       // use result
 ```
 - `rt.texture` (single) or `rt.textures` (MRT via `count` option). `rt.setSize(w, h)` on resize; `rt.dispose()` when done. Options (`RenderTarget~Options`): `generateMipmaps`, `magFilter`, `minFilter`, `format`, `type`, `internalFormat`, `wrapS/T`, `anisotropy`, `colorSpace`, `depthBuffer`, `stencilBuffer`, `depthTexture`, `samples`, `count`, `depth`, `resolveColorBuffer/DepthBuffer/StencilBuffer`, `storeMultisampled*Buffer`, `multiview`, `useArrayDepthTexture`.
 - Don't sample a render target's texture in a material while rendering into the same target (feedback loop). Skip `depthBuffer`/`stencilBuffer` if not needed.

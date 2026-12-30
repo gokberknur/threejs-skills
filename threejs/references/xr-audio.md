@@ -31,7 +31,7 @@ document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));   // creates "ENTER VR" button + requests the session on click
 
 renderer.setAnimationLoop((time, frame) => {       // REQUIRED instead of requestAnimationFrame: the XR session owns the frame loop
-  renderer.render(scene, camera);                  // frame = XRFrame (null outside a session)
+  renderer.render(scene, camera);                  // frame = XRFrame (undefined outside a session)
 });
 ```
 

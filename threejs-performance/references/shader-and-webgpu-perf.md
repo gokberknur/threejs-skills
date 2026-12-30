@@ -60,7 +60,7 @@ Things that force a new program or recompile:
    const mat = new THREE.MeshStandardMaterial();
    mat.onBeforeCompile = (shader) => {
      shader.uniforms.uTime = timeUniform;                 // share one uniform object across materials
-     shader.vertexShader = shader.vertexShader.replace(
+     shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
        '#include <begin_vertex>',
        '#include <begin_vertex>\n transformed.y += sin(uTime + position.x) * 0.1;'
      );
@@ -95,8 +95,9 @@ camData.add(new THREE.Uniform(camera.matrixWorldInverse));
 
 material.uniformsGroups = [camData];
 
-// GLSL (ShaderMaterial, glslVersion = THREE.GLSL3):
-// layout(std140) uniform ViewData { mat4 projectionMatrix; mat4 viewMatrix; };
+// GLSL (ShaderMaterial, glslVersion = THREE.GLSL3). The members need their own names:
+// ShaderMaterial already declares projectionMatrix and viewMatrix (RawShaderMaterial does not)
+// layout(std140) uniform ViewData { mat4 uProjection; mat4 uView; };
 ```
 
 - Only for `ShaderMaterial` and so only for WebGLRenderer (`UniformsGroup.md`: "only supported in WebGLRenderer"); `webgl_ubo.html` and `webgl_ubo_arrays.html` are the examples.
@@ -168,6 +169,7 @@ const myGroup = uniformGroup('material', 1);              // custom non-shared g
 
 Facts (source `UniformGroupNode.js`):
 
+- Each group a material reads from becomes its own bind group, and the WebGPU backend allows 4 per pipeline: a material that reads uniforms from five groups fails with `bindGroupLayoutCount (5) is larger than the maximum allowed (4)`. The WebGL2 backend has no such limit.
 - `objectGroup`: uniform buffer per object (`NodeUpdateType.OBJECT`); `renderGroup`: shared buffer updated once per render call; `frameGroup`: shared buffer updated once per frame.
 - `shared = true` groups share the same GPU buffer across all materials that use them (no duplicate upload), `order` sorts groups (shared groups typically first). Calling `group.update()` marks it as needing upload.
 - Put values that are identical across all objects (time, camera-derived constants, global wind) in `frameGroup`/`renderGroup`; keep `objectGroup` for truly per-object values. Many small per-object buffers cost bind group churn.

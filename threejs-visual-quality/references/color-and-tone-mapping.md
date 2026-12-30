@@ -29,7 +29,7 @@ THREE.ColorManagement.enabled;          // true by default (do not turn off)
 THREE.ColorManagement.workingColorSpace; // 'srgb-linear' (THREE.LinearSRGBColorSpace)
 
 const c = new THREE.Color(0x808080);     // hex/CSS are interpreted as sRGB, stored linear
-c.r;                                     // 0.2140 (not 0.5)
+c.r;                                     // 0.2159 (not 0.5)
 c.getHex();                              // 0x808080 (converted back to sRGB)
 c.setHex(0x808080, THREE.LinearSRGBColorSpace); // override: r = 0.5
 c.setRGB(0.5, 0.5, 0.5);                 // raw components, assumed already working space
@@ -189,7 +189,7 @@ rp.outputNode = color.add(bloom(color, 0.6, 0.5, 0.9)); // bloom(node, strength,
 
 // B) manual: effects needing display-referred input
 rp.outputColorTransform = false;                // you now own the transform
-rp.outputNode = fxaa(renderOutput(color.add(bloom(color)))); // renderOutput(node[, toneMapping, outputColorSpace, dithering]); dithering new in r188
+rp.outputNode = fxaa(renderOutput(color.add(bloom(color, 0.6, 0.5, 0.9)))); // renderOutput(node[, toneMapping, outputColorSpace, dithering]); dithering new in r188
 // chain form also exists: someNode.renderOutput()
 
 function loop() { rp.render(); }               // not renderer.render

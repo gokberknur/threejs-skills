@@ -210,7 +210,7 @@ geometry.morphAttributes.position = [
   new THREE.Float32BufferAttribute(targetAPositions, 3),   // same vertex count as base
   new THREE.Float32BufferAttribute(targetBPositions, 3),
 ];
-geometry.morphAttributes.normal = [ /* optional, same length */ ];
+// geometry.morphAttributes.normal = [ /* same length */ ];   // optional; WebGLRenderer throws at render on an empty array
 geometry.morphTargetsRelative = false;     // false: targets are absolute positions; true: offsets from base
 
 const mesh = new THREE.Mesh(geometry, material);

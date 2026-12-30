@@ -94,7 +94,7 @@ const renderer = new THREE.WebGPURenderer( { antialias: true } );
 renderer.setPixelRatio( window.devicePixelRatio );
 renderer.setSize( innerWidth, innerHeight );
 document.body.appendChild( renderer.domElement );
-await renderer.init();              // idempotent: returns the same promise on repeat calls
+await renderer.init();              // idempotent: repeat calls wait for the same initialization
 renderer.setAnimationLoop( ( t ) => renderer.render( scene, camera ) );
 ```
 
@@ -139,7 +139,7 @@ if ( WebGPU.isAvailable() === false ) document.body.appendChild( WebGPU.getError
 - XR test example creates the renderer with an `createRenderer( forceWebGL )` factory plus `setupWebGLXRFallback` from `three/addons/webxr/WebGLXRFallback.js` (webgpu_xr_cubes.html).
 
 Features that exist **only** on the WebGPU backend (from API docs/source):
-`StorageTexture` / `Storage3DTexture` / `StorageArrayTexture`, `IndirectStorageBufferAttribute` and `geometry.setIndirect()`, indirect dispatch, atomics, `workgroupArray` (barriers are emitted as comments on the WebGL backend), subgroup ops (need the `subgroups` device feature), `renderer.compute( node, [x,y,z] )` (WebGL accepts a single number only; arrays and indirect warn once and fall back to `node.count`), MSAA with `OITPassNode`, `viewport` `minDepth/maxDepth`. `ClippingGroup` and `RenderPipeline` are documented as WebGPURenderer-only classes (they work on its WebGL2 backend too since that is the same renderer).
+`StorageTexture` / `Storage3DTexture` / `StorageArrayTexture`, `IndirectStorageBufferAttribute` and `geometry.setIndirect()`, indirect dispatch, atomics, `workgroupArray` (barriers are emitted as comments on the WebGL backend), subgroup ops (need the `subgroups` device feature), `renderer.compute( node, [x,y,z] )` (WebGL accepts a single number only; an array warns once and only its first value is used, as the invocation count; indirect warns once and falls back to `node.count`), MSAA with `OITPassNode`, `viewport` `minDepth/maxDepth`. `ClippingGroup` and `RenderPipeline` are documented as WebGPURenderer-only classes (they work on its WebGL2 backend too since that is the same renderer).
 
 Compute on the WebGL fallback is emulated with transform feedback (`drawArrays( POINTS )` under `RASTERIZER_DISCARD`, ping-pong of buffers). Storage buffers that are read back or sampled from vertex/fragment need `.setPBO( true )` (see `compute.md`).
 
@@ -186,7 +186,7 @@ renderer.render( scene, camera );          // webgpu_multiple_canvas.html (40 ca
 renderer.getCanvasTarget();
 ```
 
-`CanvasTarget` holds `colorTexture`, `depthTexture`, viewport/scissor/pixel ratio; call `.dispose()` when removing a canvas. Alternative (one canvas, many views): `setViewport` + `setScissor` + `setScissorTest( true )` per view (webgpu_multiple_elements.html, passes `canvas` and uses `setSize( w, h, false )`).
+`CanvasTarget` holds `colorTexture`, `depthTexture`, viewport/scissor/pixel ratio; call `.dispose()` when removing a canvas. WebGPU backend only: with the WebGL2 fallback the frame lands on the renderer's own canvas and the target canvas stays empty, without a warning. Alternative (one canvas, many views): `setViewport` + `setScissor` + `setScissorTest( true )` per view (webgpu_multiple_elements.html, passes `canvas` and uses `setSize( w, h, false )`).
 
 `setOutputRenderTarget( rt )` redirects the final screen output of the renderer (including tone mapping/color space pass) into a render target instead of the canvas (used by XR).
 
@@ -256,7 +256,7 @@ const rt = new THREE.RenderTarget( w, h, {
   generateMipmaps: false,
   // storeMultisampledColorBuffer|DepthBuffer|StencilBuffer (default true): set false to save bandwidth
 } );
-rt.textures[ 0 ].name = 'output';   // names show in Inspector/debuggers
+rt.textures[ 0 ].name = 'output'; rt.textures[ 1 ].name = 'normal';   // names show in Inspector/debuggers; setMRT( mrt( {...} ) ) writes each key to the texture of that name
 rt.setSize( w, h );                 // also rt.setSize( w, h, depth ) for 3D/array
 ```
 
