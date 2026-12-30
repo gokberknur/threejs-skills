@@ -10,6 +10,26 @@ Timer nodes allow accessing the elapsed time and the delta time of the current f
 
 ::: api deltaTime : float - Represents the delta time in seconds. :::
 
+By default, the renderer starts a new frame on each tick of its animation loop, which updates `time`, `deltaTime` and the nodes with frame events. To render offline at a fixed frame rate or render multiple subframes per animation frame, disable `frameAutoUpdate` and update the frame manually:
+
+::: api renderer.frameAutoUpdate : boolean - Whether the renderer starts a new frame automatically in its animation loop. Defaults to `true`. :::
+
+::: api renderer.updateFrame( deltaTime? ) : void - Finishes the current frame and starts a new one. Call it once per frame when `frameAutoUpdate` is `false`.
+- **deltaTime**: `number` - (Optional) The delta time in seconds. Defaults to the elapsed time since the last frame update.
+:::
+
+```js
+// Render a video at a fixed rate of 30 frames per second
+renderer.frameAutoUpdate = false;
+
+for ( let i = 0; i < frameCount; i ++ ) {
+
+	renderer.updateFrame( 1 / 30 );
+	renderer.render( scene, camera );
+
+}
+```
+
 ```tsl timeExample
 import 'scenes/shaderball';
 import { positionLocal, time, color } from 'three/tsl';

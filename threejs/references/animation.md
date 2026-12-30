@@ -1,4 +1,4 @@
-# Animation (three.js r187)
+# Animation (three.js r188)
 
 When to read this: playing glTF/FBX clips, crossfading or additively blending animations, building clips from keyframes in code, cloning/retargeting skinned characters, driving morph targets, IK, or optimizing many animated objects. Animation is renderer-agnostic: `AnimationMixer` runs on the CPU and writes to Object3D properties, so everything here is identical for WebGLRenderer and WebGPURenderer.
 
@@ -39,7 +39,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const timer = new THREE.Timer();
-timer.connect(document);               // pauses on tab hidden; examples in r187 use Timer
+timer.connect(document);               // pauses on tab hidden; examples in r188 use Timer
 let mixer;
 
 new GLTFLoader().load('Soldier.glb', (gltf) => {
@@ -183,12 +183,13 @@ nodeName.material.property[acc]   'Cube.material.color'  /  '.material.opacity'
 uuid.property[accessor]
 uuid.objectName[objectIndex].propertyName[propertyIndex]   'Mesh.morphTargetInfluences[Smile]'
 parentName/nodeName.property      disambiguate duplicate names
-.bone[Armature.DEF_cog].position  bone lookup by name on a skeleton
+.bones[Armature.DEF_cog].position bone lookup by name on a skeleton
 ```
 
 - `PropertyBinding.sanitizeNodeName(name)` replaces spaces with `_` and strips unsupported characters; GLTFLoader already sanitizes names, so look up nodes by the sanitized name (`'Left_Hand'`, not `'Left Hand'`).
 - Morph influences: `'MeshName.morphTargetInfluences'` (all) or `'MeshName.morphTargetInfluences[targetName]'` (one, by `morphTargetDictionary` key).
 - `PropertyBinding.findNode(root, nameOrUuid)` is the lookup. PropertyBinding is internal; you rarely construct it.
+- r188: a track path that uses `__proto__`, `constructor` or `prototype` as an object name, property or index is rejected (console error, nothing is bound). An index that does not exist on the target property also logs an error instead of binding.
 
 ## 9. Skinning, skeleton, cloning
 

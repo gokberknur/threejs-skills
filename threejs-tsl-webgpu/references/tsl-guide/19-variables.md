@@ -6,8 +6,9 @@ TSL allows creating explicit shader variables and constants to store intermediat
 
 ### Chainable Methods
 
-::: api .toVar( name? )
+::: api .toVar( name?, addressSpace? )
 - **name**: `string` - (Optional) Name of the variable in the shader. Defaults to `null`.
+- **addressSpace**: `'private'` - (Optional) Declares the variable in module scope, outside of the shader's main function. Defaults to `null`, in which case the node system defines where the variable is declared.
 :::
 
 ::: api .toConst( name? )
@@ -20,9 +21,10 @@ Direct functions create variables or constants explicitly by taking a TSL node a
 
 > Note: Notice here `Var` and `Const` are capitalized.
 
-::: api Var( node, name? )
+::: api Var( node, name?, addressSpace? )
 - **node**: `Node` - TSL node or expression to initialize the variable with.
 - **name**: `string` - (Optional) Name of the variable in the shader. Defaults to `null`.
+- **addressSpace**: `'private'` - (Optional) Declares the variable in module scope. Defaults to `null`.
 :::
 
 <code name="varyingPropertyExample">Varying property example</code>

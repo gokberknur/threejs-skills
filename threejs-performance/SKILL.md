@@ -1,9 +1,9 @@
 ---
 name: threejs-performance
-description: Diagnose and fix three.js (r187) performance problems and design scenes that stay fast: low FPS, jank, stutter on load, high draw calls, too many objects, GPU/CPU bottlenecks, memory leaks and growing `renderer.info.memory`, slow mobile, thermal throttling, large glTF files, texture memory, shadow cost, post-processing cost, rendering only when needed, OffscreenCanvas workers, InstancedMesh vs BatchedMesh vs merged geometry, LOD, frustum culling, compute-based particles. Use whenever a user mentions FPS, "laggy", "slow", "optimize", "thousands of objects", "draw calls", "memory", "dispose", "profile", "Spector", "stats.js", or asks how to scale a three.js scene, even if they do not say "performance". Pair with the `threejs` core skill (API lookup) and `threejs-tsl-webgpu` for compute/WebGPU specifics.
+description: Diagnose and fix three.js (r188) performance problems and design scenes that stay fast: low FPS, jank, stutter on load, high draw calls, too many objects, GPU/CPU bottlenecks, memory leaks and growing `renderer.info.memory`, slow mobile, thermal throttling, large glTF files, texture memory, shadow cost, post-processing cost, rendering only when needed, OffscreenCanvas workers, InstancedMesh vs BatchedMesh vs merged geometry, LOD, frustum culling, compute-based particles. Use whenever a user mentions FPS, "laggy", "slow", "optimize", "thousands of objects", "draw calls", "memory", "dispose", "profile", "Spector", "stats.js", or asks how to scale a three.js scene, even if they do not say "performance". Pair with the `threejs` core skill (API lookup) and `threejs-tsl-webgpu` for compute/WebGPU specifics.
 ---
 
-# three.js r187 performance
+# three.js r188 performance
 
 Performance work is diagnosis first, technique second. Most three.js slowness is one of five bottlenecks, each with a different fix. Measure, name the bottleneck, then pick from the table. Never apply "optimizations" blind; instancing a scene that is fill-rate bound does nothing.
 
@@ -17,7 +17,7 @@ console.log(renderer.info.render);   // { calls, triangles, points, lines, frame
 console.log(renderer.info.memory);   // { geometries, textures }  (WebGL also: programs)
 ```
 
-- WebGPURenderer: `renderer.inspector = new Inspector()` (`three/addons/inspector/Inspector.js`) gives per-pass GPU timings, memory, parameters; `new WebGPURenderer({ trackTimestamp: true })` enables GPU timestamp queries, read via `await renderer.resolveTimestampsAsync()` and `renderer.info.render.timestamp` / `renderer.info.compute.timestamp`.
+- WebGPURenderer: `renderer.inspector = new Inspector()` (`three/addons/inspector/Inspector.js`) gives per-pass GPU timings, memory, parameters. For your own GPU timings use `GPUTimer` (r188, exported from `three/webgpu`): `timer.begin()`, then `renderer.render()` or `renderer.compute()`, then `const gpu = await timer.end()`; `gpu.delta` is the GPU time in ms, and `gpu` is `null` when the backend has no timestamp queries. Removed in r188: the `trackTimestamp` option, `renderer.resolveTimestampsAsync()` (both only log a warning now) and `renderer.info.render.timestamp` / `renderer.info.compute.timestamp`.
 - Chrome DevTools Performance panel: long yellow (scripting) frames = CPU bound; GPU track saturated = GPU bound. Quick test: shrink the window to a quarter. FPS rises → fill-rate/fragment bound. Unchanged → CPU/draw-call or vertex bound.
 - `renderer.info.render.calls` is the number of draw calls per frame. Rule of thumb: desktop fine under ~1000, mobile under ~200-300. `triangles` over a few million on mobile is vertex bound.
 
@@ -80,7 +80,7 @@ mesh.computeBoundingSphere();                 // for correct frustum culling
 | API page for any class (`InstancedMesh`, `BatchedMesh`, `LOD`, `SceneOptimizer`, `KTX2Loader`, `Renderer`...) | `python3 ../threejs/scripts/api.py <Name>` |
 | Compute shaders and storage buffers in detail | `../threejs-tsl-webgpu/references/compute.md` |
 
-Official examples worth copying: `webgl_instancing_performance`, `webgl_mesh_batch`, `webgpu_mesh_batch`, `webgpu_instance_mesh`, `webgl_lod`, `webgl_worker_offscreencanvas`, `webgpu_compute_particles`, `webgpu_lights_clustered`, `webgl_loader_texture_ktx2` (`https://threejs.org/examples/#<name>`).
+Official examples worth copying: `webgl_instancing_performance`, `webgl_mesh_batch`, `webgpu_mesh_batch`, `webgpu_instance_mesh`, `webgl_lod`, `webgpu_lod_transition`, `webgl_worker_offscreencanvas`, `webgpu_compute_particles`, `webgpu_lights_clustered`, `webgl_loader_texture_ktx2` (`https://threejs.org/examples/#<name>`).
 
 ## Reporting back to the user
 

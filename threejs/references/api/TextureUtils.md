@@ -15,7 +15,7 @@ Scales the texture as large as possible within its surface without cropping or s
 The texture.  |
  | **aspect**  |
 
-The texture's aspect ratio.   | **Returns:** The updated texture.
+The aspect ratio (width / height) of the surface the texture is displayed on.   | **Returns:** The updated texture.
 
 ### .cover( texture : Texture, aspect : number ) : Texture
 
@@ -26,7 +26,7 @@ Scales the texture to the smallest possible size to fill the surface, leaving no
 The texture.  |
  | **aspect**  |
 
-The texture's aspect ratio.   | **Returns:** The updated texture.
+The aspect ratio (width / height) of the surface the texture is displayed on.   | **Returns:** The updated texture.
 
 ### .fill( texture : Texture ) : Texture
 

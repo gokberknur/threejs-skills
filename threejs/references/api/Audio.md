@@ -85,7 +85,7 @@ The gain node used for volume control.
 
 Indicates whether the audio playback can be controlled with method like Audio#play or Audio#pause.
 
-This flag will be automatically set when audio sources are defined.
+This flag is set to `false` by Audio#setNodeSource, Audio#setMediaElementSource and Audio#setMediaStreamSource.
 
 Default is `true`.
 
@@ -217,7 +217,7 @@ Default is `0`.   | **Returns:** A reference to this instance.
 
 Sets the given audio buffer as the source of this instance.
 
-Audio#sourceType is set to `buffer` and Audio#hasPlaybackControl to `true`.
+Audio#sourceType is set to `buffer`.
 
  | **audioBuffer**  |
 
@@ -259,7 +259,7 @@ Whether the audio should loop or not.   | **Returns:** A reference to this insta
 
 ### .setLoopEnd( value : number ) : Audio
 
-Sets the loop end value which defines where in the audio buffer the replay should stop, in seconds.
+Sets the loop end value which defines where in the audio buffer the replay should stop, in seconds. A value of `0` (the default) loops the whole buffer and also ignores Audio#loopStart. Only used when Audio#loop is `true` and applied on the next call of Audio#play.
 
  | **value**  |
 
@@ -267,7 +267,7 @@ The loop end value.   | **Returns:** A reference to this instance.
 
 ### .setLoopStart( value : number ) : Audio
 
-Sets the loop start value which defines where in the audio buffer the replay should start, in seconds.
+Sets the loop start value which defines where in the audio buffer the replay should start, in seconds. Only used when Audio#loop is `true` and Audio#loopEnd is greater than this value, and applied on the next call of Audio#play.
 
  | **value**  |
 

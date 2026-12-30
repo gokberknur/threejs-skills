@@ -48,7 +48,7 @@ Returns `true` if the node builder's context (e.g. material) uses node propertie
 
 The current node builder.   | **Returns:** Whether the node builder's context uses node properties or not.
 
-### .equals( renderObject : RenderObject, lightsData : Array.<Light>, renderId : number ) : boolean
+### .equals( renderObject : RenderObject, lightsData : Array.<Object>, renderId : number ) : boolean
 
 Returns `true` if the given render object has not changed its state.
 
@@ -57,10 +57,21 @@ Returns `true` if the given render object has not changed its state.
 The render object.  |
  | **lightsData**  |
 
-The current material lights.  |
+The lights data of the current material lights.  |
  | **renderId**  |
 
 The current render ID.   | **Returns:** Whether the given render object is equal to its cached state or not.
+
+### .equalsMaterialData( material : Material, materialData : Object ) : boolean
+
+Compares the monitored material properties with the current values of the given material and updates the monitored values. Most properties hold primitives or `null` and don't change between renders, so a strict equality check comes first.
+
+ | **material**  |
+
+The material.  |
+ | **materialData**  |
+
+The monitored material data.   | **Returns:** Whether the given material is equal to its monitored data or not.
 
 ### .equalsTextureTransform( transformData : Object, texture : Texture ) : boolean
 
@@ -108,17 +119,20 @@ The lights node.  |
 
 The render ID.   | **Returns:** The lights for the given lights node and render ID.
 
-### .getLightsData( materialLights : Array.<Light> ) : Array.<Object>
+### .getLightsData( materialLights : Array.<Light>, lights : Array.<Object> ) : Array.<Object>
 
 Returns the lights data for the given material lights.
 
  | **materialLights**  |
 
-The material lights.   | **Returns:** The lights data for the given material lights.
+The material lights.  |
+ | **lights**  |
+
+The target array that receives the lights data.   | **Returns:** The lights data for the given material lights.
 
 ### .getMaterialData( material : Material ) : Object
 
-Returns a material data structure holding the material property values for monitoring.
+Returns a material data structure holding the material property values for monitoring. The monitored property names and their values are kept in two parallel arrays so the per-render check can walk them by index.
 
  | **material**  |
 
@@ -143,6 +157,14 @@ The output target.  |
 
 The render context.   | **Returns:** An object for monitoring the output target size.
 
+### .getPropertyData( value : any ) : any
+
+Returns the monitored copy of a material property value: `null` for unset properties, a texture data structure for textures, a clone for objects like colors or vectors and the value itself otherwise.
+
+ | **value**  |
+
+The material property value.   | **Returns:** The monitored value.
+
 ### .getRenderObjectData( renderObject : RenderObject ) : Object
 
 Returns monitoring data for the given render object.
@@ -158,6 +180,17 @@ Returns a texture data structure holding the texture state for monitoring.
  | **texture**  |
 
 The texture.   | **Returns:** An object for monitoring the texture.
+
+### .getTexturePropertyData( texture : Texture, version : number ) : Object
+
+Returns a data structure holding the state of a texture assigned to a material property for monitoring.
+
+ | **texture**  |
+
+The texture.  |
+ | **version**  |
+
+The texture version to record.   | **Returns:** An object for monitoring the texture property.
 
 ### .getTextureTransformData( texture : Texture ) : Object
 

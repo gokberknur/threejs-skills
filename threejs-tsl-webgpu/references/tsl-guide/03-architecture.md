@@ -68,6 +68,10 @@ flowchart TD
     Events --> Operations
 ```
 
+### Dead Code Elimination
+
+`NodeBuilder` removes the code that does not contribute to the output: variables that are never read, the assignments to them, and branches or loops that only assign such variables are not analyzed, generated or updated. The call of a TSL function whose return value is not used is kept as a statement only if the function has side effects, e.g. it writes to a storage buffer or assigns a global variable.
+
 ### Node
 
 The `Node` class is the fundamental abstraction representing every operation, value, texture sample, uniform, and expression within the TSL shading graph. Each node defines its own sub-graph, manages how it is compiled into backend shader code, and interfaces with the compilation pipeline through three primary stages:

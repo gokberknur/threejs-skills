@@ -125,14 +125,10 @@ Adds an arc as an instance of EllipseCurve to the path, positioned relative to t
 
  | **aX**  |
 
-The x coordinate of the center of the arc offsetted from the previous curve.
-
-Default is `0`.  |
+The x offset of the center of the arc from Path#currentPoint.  |
  | **aY**  |
 
-The y coordinate of the center of the arc offsetted from the previous curve.
-
-Default is `0`.  |
+The y offset of the center of the arc from Path#currentPoint.  |
  | **aRadius**  |
 
 The radius of the arc.
@@ -183,14 +179,10 @@ Adds an ellipse as an instance of EllipseCurve to the path, positioned relative 
 
  | **aX**  |
 
-The x coordinate of the center of the ellipse offsetted from the previous curve.
-
-Default is `0`.  |
+The x offset of the center of the ellipse from Path#currentPoint.  |
  | **aY**  |
 
-The y coordinate of the center of the ellipse offsetted from the previous curve.
-
-Default is `0`.  |
+The y offset of the center of the ellipse from Path#currentPoint.  |
  | **xRadius**  |
 
 The radius of the ellipse in the x axis.

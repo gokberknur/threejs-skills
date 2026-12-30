@@ -105,7 +105,7 @@ const geometry = new THREE.TorusGeometry( 1, 0.35, 64, 128 );
 const count = geometry.attributes.position.count;
 
 // 2. Create storage buffers for base and computed positions
-const basePositions = storage( new THREE.StorageBufferAttribute( geometry.attributes.position.array, 3 ), 'vec3', count );
+const basePositions = storage( new THREE.StorageBufferAttribute( geometry.attributes.position.array, 3 ), 'vec3' );
 const currentPositions = attributeArray( count, 'vec3' );
 
 // 3. Define a compute shader that deforms vertices over time

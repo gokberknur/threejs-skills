@@ -4,7 +4,7 @@
 Usage (from the threejs-skills/ folder):
 
     python3 tools/update-corpus.py                 # latest npm version
-    python3 tools/update-corpus.py 0.187.0         # explicit version
+    python3 tools/update-corpus.py 0.188.0         # explicit version
     python3 tools/update-corpus.py --dry-run       # download + report only
 
 What it does:

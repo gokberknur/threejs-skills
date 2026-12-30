@@ -1,4 +1,4 @@
-# GPGPU / compute shaders with TSL (three.js r187)
+# GPGPU / compute shaders with TSL (three.js r188)
 
 When to read this: writing or debugging compute shaders in three.js WebGPURenderer: particle systems, boids, simulations, procedural textures, geometry deformation, reductions, sorting, indirect draws, GPU->CPU readback, and how compute results feed rendering. For renderer setup/init/profiling see `webgpu-renderer.md`; for TSL syntax (`Fn`, `If`, `Loop`, structs, uniforms) see `tsl-reference.md` and `tsl-guide/`. Facts verified against r186 source (`src/nodes/gpgpu/*`, `src/nodes/accessors/Storage*.js`, `src/renderers/common/Renderer.js`, `WebGPUBackend.compute`, `WebGLBackend.compute`) and the `examples/webgpu_compute_*.html` files.
 
@@ -34,7 +34,7 @@ invocation = one execution of the shader body
 - `compute( count, [wgSize] )`: `count` = total invocations. Workgroups dispatched = `ceil( count / (wgX*wgY*wgZ) )`; if that exceeds `device.limits.maxComputeWorkgroupsPerDimension` it is folded into x and y automatically.
 - `instanceIndex` (TSL builtin `uint`) is the **linearized global invocation index**, also for 2D/3D workgroups. It is the loop variable of GPGPU: `buffer.element( instanceIndex )`.
 - Other builtins (`import { ... } from 'three/tsl'`): `globalId` (uvec3), `localId` (uvec3), `workgroupId` (uvec3), `numWorkgroups` (uvec3), `invocationLocalIndex` (index within workgroup), `subgroupSize`, `invocationSubgroupIndex`.
-- Count not a multiple of workgroup size: the last workgroup has extra invocations. For a numeric `count` the compute node injects `if ( instanceIndex >= count ) { return; }` automatically (only when the WGSL builder allows early returns, see barriers, section 7).
+- Count not a multiple of workgroup size: the last workgroup has extra invocations. For a numeric `count` the compute node injects `if ( instanceIndex >= count ) { return; }` automatically (only when the WGSL builder allows early returns, see barriers and subgroup functions, section 7).
 - GPU state persists in buffers between dispatches; there is no CPU round trip unless you read back.
 
 ## 2. Defining kernels
@@ -57,7 +57,7 @@ kernel.setName( 'Update Particles' );          // label in shader + Inspector (l
 Forms:
 | API | Meaning |
 |---|---|
-| `fn().compute( count, wg? )` / `compute( node, count, wg? )` | `count` number -> invocation count + auto bounds check. `count` array/non-number -> stored as `dispatchSize` (workgroup counts, no bounds check). `wg` default `[ 64 ]`, 1-3 positive integers, padded to 3 with 1s. |
+| `fn().compute( count, wg? )` / `compute( node, count, wg? )` | `count` number -> invocation count + auto bounds check. `count` array/non-number -> stored as `dispatchSize` (workgroup counts, no bounds check). r188 documents an `IndirectStorageBufferAttribute` as `count` too: its first three values are the workgroup grid and `renderer.compute( node )` runs an indirect dispatch (WebGPU only). `wg` default `[ 64 ]`, 1-3 positive integers, padded to 3 with 1s. |
 | `fn().computeKernel( wg? )` / `computeKernel( node, wg? )` | Same node but with **no count**: you must pass the dispatch to `renderer.compute( node, n \| [x,y,z] )`. Since r187 this is the ONLY kind of node that accepts a dispatch size. Invalid sizes log a TSL error. |
 | `kernel.setName( s )` | Debug name (shader identifiers, Inspector). |
 | `kernel.onInit( ( { renderer } ) => {} )` | Runs once, the first time the node is dispatched, before that dispatch. |
@@ -77,6 +77,7 @@ renderer.compute( [ kernelA, kernelB ] ); // same command encoder/pass, executed
 renderer.compute( kernel, 50000 );        // computeKernel node: invocation count
 renderer.compute( kernel, [ 8, 8, 1 ] );  // computeKernel node: WORKGROUP counts (water: 128*128 cells = 8*8 workgroups of 16x16)
 renderer.compute( kernel, indirectAttr ); // computeKernel node: IndirectStorageBufferAttribute holds x,y,z workgroup counts (WebGPU only)
+// r188: or store it on the node: fn().compute( indirectAttr, [ 64 ] ), then renderer.compute( node ) without a size
 await renderer.computeAsync( kernel );    // inits renderer first
 await renderer.compileComputeAsync( kernel );   // pre-build pipeline to avoid first-dispatch hitch
 ```
@@ -125,7 +126,8 @@ Constructors:
 |---|---|---|
 | `instancedArray( count \| TypedArray, type = 'float' )` | `StorageInstancedBufferAttribute` | one element per instance: particles, instanced meshes, sprites, points |
 | `attributeArray( count \| TypedArray, type = 'float' )` | `StorageBufferAttribute` | one element per vertex: geometry deformation, vertex-indexed data |
-| `storage( attribute, type?, count? )` | any `BufferAttribute`/`StorageBufferAttribute`/`StorageInstancedBufferAttribute` | wrap an existing attribute (e.g. `geometry.attributes.position` as input) or struct buffers |
+| `storage( attribute, type? )` | any `BufferAttribute`/`StorageBufferAttribute`/`StorageInstancedBufferAttribute` | wrap an existing attribute (e.g. `geometry.attributes.position` as input) or struct buffers. r188 removed the third `count` parameter: the element count comes from the attribute |
+| `storageStruct( attribute, structType )` | `StorageBufferAttribute` (also `IndirectStorageBufferAttribute`) | r188, WebGPU only: binds the buffer as ONE struct, members via `.get( name )`; the last member may be a runtime-sized array |
 
 - `type`: TSL type string (`'float'`, `'vec2'`, `'vec3'`, `'vec4'`, `'uint'`, `'int'`, `'uvec2'`, `'uvec3'`, `'mat4'`...) or a `struct(...)` type. `instancedArray( new Float32Array(...) )` initializes from data (type defaults to `'float'`; typed array class chosen from `type`: pass `'uint'` with `Uint32Array`, etc.).
 - `new THREE.StorageBufferAttribute( count \| TypedArray, itemSize, typeClass = Float32Array )`, `new THREE.StorageInstancedBufferAttribute( ... )`. If `storage()` gets a storage attribute and `type` is null the type is derived from `itemSize`.
@@ -153,6 +155,12 @@ const ducks = instancedArray( data /* Float32Array, 8 floats per element */, Duc
 const p = ducks.element( instanceIndex ).get( 'position' ).toVar();
 ducks.element( instanceIndex ).get( 'velocity' ).assign( v );
 // atomic members: struct( { count: { type: 'uint', atomic: true } }, 'DrawBuffer' )
+
+// r188: storageStruct() binds the whole buffer as a single struct (no .element()); a header can be followed by a runtime-sized array
+const Queue = struct( { length: { type: 'uint', atomic: true }, elements: 'array<u32>' }, 'Queue' );
+const queue = storageStruct( new THREE.StorageBufferAttribute( new Uint32Array( count + 1 ), 1 ), Queue );
+const slot = atomicAdd( queue.get( 'length' ), 1 );               // inside a kernel
+queue.get( 'elements' ).element( slot ).assign( instanceIndex );
 ```
 
 Typed-array size: element count * `itemSize`; `instancedArray( 64, 'vec3' )` allocates `64 * 3` floats.
@@ -192,19 +200,20 @@ material.colorNode = texture( tex );     // or MeshBasicMaterial({ map: tex })
 ## 6. Atomics
 
 ```js
-import { atomicAdd, atomicSub, atomicMax, atomicMin, atomicAnd, atomicOr, atomicXor, atomicLoad, atomicStore, uint, int } from 'three/tsl';
+import { atomicAdd, atomicSub, atomicMax, atomicMin, atomicAnd, atomicOr, atomicXor, atomicLoad, atomicStore, atomicExchange, uint, int } from 'three/tsl';
 
-const counter = instancedArray( 1, 'uint' ).toAtomic();    // or storage( attr, 'uint', 1 ).toAtomic()
+const counter = instancedArray( 1, 'uint' ).toAtomic();    // or storage( attr, 'uint' ).toAtomic()
 const prev = atomicAdd( counter.element( 0 ), 1 );          // returns the previous value
 atomicStore( counter.element( 0 ), uint( 0 ) );             // reset (do it in a separate dispatch from accumulation)
 const total = atomicLoad( counter.element( 0 ) );
+const last = atomicExchange( counter.element( 0 ), uint( 0 ) );   // r188: store a value and get the previous one in a single operation (read-and-reset)
 ```
 - WebGPU atomics are **32-bit integer only** (`int`/`uint`). For floats use fixed point: scale by a large factor, `atomicAdd` the int, divide on read (fluid example `encodeFixedPoint/decodeFixedPoint`).
 - Struct members: `struct( { x: { type: 'int', atomic: true }, mass: { type: 'int', atomic: true } } )`, access `cell.get( 'x' )`.
 - Workgroup atomics: `workgroupArray( 'uint', n ).toAtomic()` (`WorkgroupInfoNode.toAtomic()`).
 - Fragment stage may use atomics read-write; vertex stage cannot.
 - Not available on WebGL fallback.
-- Atomic functions: `atomicAdd, atomicSub, atomicMax, atomicMin, atomicAnd, atomicOr, atomicXor, atomicLoad, atomicStore` (plus generic `atomicFunc( method, pointer, value )`). See rasterizer examples (`atomicMax` for depth+payload packing, work queues with `atomicAdd` counters).
+- Atomic functions: `atomicAdd, atomicSub, atomicMax, atomicMin, atomicAnd, atomicOr, atomicXor, atomicLoad, atomicStore`, `atomicExchange` (r188) (plus generic `atomicFunc( method, pointer, value )`). `atomicLoad` returns the stored value, `atomicStore` returns nothing, the others return the value stored before the operation. Use `atomicExchange` instead of `atomicLoad` followed by `atomicStore`: another invocation can change the value between the two calls (the fluid example clears its grid cells this way while reading them). See rasterizer examples (`atomicMax` for depth+payload packing, work queues with `atomicAdd` counters).
 
 ## 7. Workgroup memory, barriers, builtins, subgroups
 
@@ -217,7 +226,7 @@ workgroupBarrier();                                      // all invocations of t
 const other = tile.element( uint( 255 ).sub( invocationLocalIndex ) );
 ```
 - Barriers are **statements** (`.toStack()` already applied): `workgroupBarrier()`, `storageBarrier()` (storage buffers visible across the workgroup), `textureBarrier()`.
-- **Gotcha**: any barrier in the kernel sets `builder.allowEarlyReturns = false` and `allowGlobalVariables = false`. WGSL needs uniform control flow around barriers, so the automatic `if ( instanceIndex >= count ) return;` guard is dropped. Make `count` a multiple of the workgroup size, or guard individual reads/writes with `If( instanceIndex.lessThan( count ), ... )` but keep barriers outside the `If`.
+- **Gotcha**: any barrier in the kernel sets `builder.allowEarlyReturns = false` and `allowGlobalVariables = false`. WGSL needs uniform control flow around barriers, so the automatic `if ( instanceIndex >= count ) return;` guard is dropped. Make `count` a multiple of the workgroup size, or guard individual reads/writes with `If( instanceIndex.lessThan( count ), ... )` but keep barriers outside the `If`. Since r188 any subgroup function in the kernel also sets `allowEarlyReturns = false` (subgroup operations need subgroup-uniform control flow), so those kernels lose the guard too.
 - Barriers only exist on the compute stage (error otherwise) and become comments on the WebGL backend (no effect).
 - Typical reduction: each invocation loads into `workgroupArray`, loop `k = wg/2; k > 0; k /= 2` with `If( lid.lessThan( k ), ... ); workgroupBarrier();`, thread 0 writes `workgroupSums.element( workgroupId.x )` (webgpu_compute_reduce.html levels 2-4).
 
@@ -235,12 +244,12 @@ const drawBuffer = new THREE.IndirectStorageBufferAttribute( new Uint32Array( 5 
 geometry.setIndirect( drawBuffer );
 
 const DrawStruct = struct( { vertexCount: 'uint', instanceCount: { type: 'uint', atomic: true }, firstVertex: 'uint', firstInstance: 'uint', offset: 'uint' }, 'DrawBuffer' );
-const draw = storage( drawBuffer, DrawStruct, drawBuffer.count );
+const draw = storageStruct( drawBuffer, DrawStruct );   // r188: one struct, so .get() works directly (storage() is always an array: .element( i ).get())
 
 const computeDraw = Fn( () => { atomicStore( draw.get( 'instanceCount' ), visibleCount ); } )().compute( 1 );
 renderer.compute( computeDraw );     // then renderer.render(): drawIndirect( buffer, offset ) per offset
 ```
-Array offsets issue multiple indirect draws. Indirect dispatch: pass the attribute as 2nd arg to `renderer.compute( node, indirectAttr )` (`dispatchWorkgroupsIndirect( buffer, 0 )`). Both WebGPU only; WebGL fallback warns and uses `node.count`. Examples: webgpu_struct_drawindirect.html, webgpu_particles.html, webgpu_meshlets_*.html (r187; replaced webgpu_compute_rasterizer).
+Array offsets issue multiple indirect draws. Indirect dispatch: pass the attribute as 2nd arg to `renderer.compute( node, indirectAttr )` for a `computeKernel()` node, or as the count of `.compute( indirectAttr )` (`dispatchWorkgroupsIndirect( buffer, 0 )`). Both WebGPU only; WebGL fallback warns and uses `node.count`. Examples: webgpu_struct_drawindirect.html, webgpu_particles.html, webgpu_meshlets_*.html (r187; replaced webgpu_compute_rasterizer).
 
 ## 9. Reading results back
 
@@ -259,7 +268,7 @@ rb.dispose();   // when done (also removes it from renderer.info.memory.readback
 ```
 - Readback copies GPU->staging->CPU and awaits `mapAsync`: stalls; do it on demand (audio example computes once then plays), not each frame. For per-frame data prefer keeping the data on the GPU and rendering from it.
 - Pass the attribute (`node.value`), not the node. The copy is queued after previously submitted compute work (submit order).
-- Reference: r187 `webgpu_compute_reduce.html` uses the signature above, `new THREE.ReadbackBuffer( readbackBufferSize )` then `getArrayBufferAsync( selectedStorageNode.value, readbackBuffer, 0, size )`. (The r186 version passed an attribute to the constructor; ignore old copies of it.)
+- Reference: r188 `webgpu_compute_reduce.html` uses the signature above, `new THREE.ReadbackBuffer( readbackBufferSize )` then `getArrayBufferAsync( selectedStorageNode.value, readbackBuffer, 0, size )`. (The r186 version passed an attribute to the constructor; ignore old copies of it.)
 - On WebGL fallback the storage node needs `.setPBO( true )` for this to work (audio/cloth/birds comments).
 - Textures: `renderer.readRenderTargetPixelsAsync( renderTarget, ... )` is for RenderTargets; for StorageTextures copy into a RenderTarget texture first or sample them into a render pass.
 
@@ -318,8 +327,8 @@ Never read and write the same element of the same buffer at neighboring indices 
 Sorting (addons, `three/addons/gpgpu/*`):
 ```js
 import { BitonicSort } from 'three/addons/gpgpu/BitonicSort.js';
-const dataBuffer = storage( new THREE.StorageInstancedBufferAttribute( uint32Array, 1 ), 'uint', size ).setPBO( true );
-const sorter = new BitonicSort( renderer, dataBuffer, { workgroupSize: 64 } );   // workgroupSize <= count/2
+const dataBuffer = storage( new THREE.StorageInstancedBufferAttribute( uint32Array, 1 ), 'uint' ).setPBO( true );
+const sorter = new BitonicSort( dataBuffer, { workgroupSize: 64 } );   // workgroupSize <= count/2. r188: the constructor no longer takes the renderer
 sorter.compute( renderer );        // full sort, stepCount dispatches
 sorter.computeStep( renderer );    // one network step per call (visualize; bitonic example)
 sorter.stepCount; sorter.infoStorage;   // debug: [ algo, swapSpan, maxSwapSpan ]
@@ -330,13 +339,24 @@ Bitonic uses local (workgroup shared) passes + global flip/disperse passes with 
 import { CountingSort } from 'three/addons/gpgpu/CountingSort.js';
 const sort = new CountingSort( count, { binCount: 4096, workgroupSize: 256 } );
 sort.setBinNode( () => /* Node<uint> in [0,binCount) from instanceIndex, e.g. quantized depth */ );
-sort.compute( renderer );              // reset, histogram (atomics), prefix sum, scatter
+sort.compute( renderer );              // reset, histogram (atomics), prefix sum (r188: the PrefixSum addon), scatter
 sort.orderRead;                         // StorageBufferNode: permutation of [0,count) ordered by bin (approximate within a bin)
 sort.computeCPU( ( i ) => bin );        // CPU fallback for backends w/o compute; sort.enableWebGLBuffers() for WebGL path
+sort.dispose();                         // r188
 ```
 Used by `examples/jsm/objects/GaussianSplat.js`. `SortUtils.radixSort( arr, opt )` (`three/addons/utils/SortUtils.js`) is a CPU radix sort of uint32 keys.
 
-Reduction (sum/min/max): multi-level: per-workgroup partial sums into `workgroupSums`, then a second dispatch over the partials (reduce example: 6 variants from naive to subgroup-optimized, with `trackTimestamp` benchmarking).
+Prefix sum (r188 addon, example webgpu_compute_prefix_sum):
+```js
+import { PrefixSum } from 'three/addons/gpgpu/PrefixSum.js';
+const inputAttr = new THREE.StorageBufferAttribute( new Uint32Array( n ), 1 );    // 1D data: Uint32Array -> 'uint', Int32Array -> 'int', Float32Array -> 'float'
+const outputAttr = new THREE.StorageBufferAttribute( new Uint32Array( n ), 1 );   // optional; created internally when omitted
+const prefix = new PrefixSum( inputAttr, { outputAttribute: outputAttr, isInclusive: false, workgroupSize: 64 } );   // defaults: isInclusive true, workPerInvocation 4, workgroupSize 64
+prefix.compute( renderer );   // after renderer.init(); reduce / scan / downsweep with subgroups when the device has them, else one serial invocation
+prefix.dispose();
+```
+
+Reduction (sum/min/max): multi-level: per-workgroup partial sums into `workgroupSums`, then a second dispatch over the partials (reduce example: 6 variants from naive to subgroup-optimized, with `GPUTimer` benchmarking).
 
 ## 12. Worked examples (condensed from official examples)
 
@@ -381,7 +401,7 @@ await renderer.init(); renderer.compute( init );
 renderer.setAnimationLoop( () => { renderer.compute( update ); renderer.render( scene, camera ); } );
 // pointermove: hitPos.value.copy( raycastPoint ); renderer.compute( hit );
 ```
-Notes: `hash( instanceIndex )` is the GPU RNG (deterministic per index; add `time` or a `uniform` seed to vary). Velocity integration is per-frame, not dt-scaled; multiply by `deltaTime` for frame-rate independence.
+Notes: `hash( instanceIndex )` is the GPU RNG (deterministic per index; add `time` or a `uniform` seed to vary). The seed is a `uint`: a float seed is converted and loses its fractional part. Velocity integration is per-frame, not dt-scaled; multiply by `deltaTime` for frame-rate independence.
 
 ### 12.2 Rain with surface collision via top-down height map (webgpu_compute_particles_rain.html)
 The example does not read scene depth; it renders the colliders' world positions from above into a float render target with an override material, then each drop samples that map.
@@ -436,8 +456,8 @@ const jelly = Fn( ( { renderer, geometry, object } ) => {              // build-
   const count = geometry.attributes.position.count;
   const posAttr = new THREE.StorageBufferAttribute( count, 3 ), speedAttr = new THREE.StorageBufferAttribute( count, 3 );
   geometry.setAttribute( 'storagePosition', posAttr );                 // render reads this attribute
-  const base = storage( geometry.attributes.position, 'vec3', count ).element( instanceIndex );
-  const cur = storage( posAttr, 'vec3', count ).element( instanceIndex ), speed = storage( speedAttr, 'vec3', count ).element( instanceIndex );
+  const base = storage( geometry.attributes.position, 'vec3' ).element( instanceIndex );
+  const cur = storage( posAttr, 'vec3' ).element( instanceIndex ), speed = storage( speedAttr, 'vec3' ).element( instanceIndex );
 
   const init = Fn( () => { cur.assign( base ); } )().compute( count );
   const update = Fn( () => {
@@ -517,23 +537,23 @@ const makeStep = ( rd, wr ) => Fn( () => {
   const nh = n.add( s ).add( e ).add( w ).mul( 0.5 ).sub( ph ).mul( viscosity );        // wave equation
   // + mouse ripple using globalId.x / globalId.y -> uv, cos( clamp( dist * PI / size ) ) * deep * speed
   prev.element( instanceIndex ).assign( h ); wr.element( instanceIndex ).assign( nh );
-} )().computeKernel( [ 16, 16 ] );   // r187 example: kernel without count, dispatched with an explicit size below
+} )().computeKernel( [ 16, 16 ] );   // since r187: kernel without count, dispatched with an explicit size below
 const AtoB = makeStep( A, B ).setName( 'Update Height A->B' ), BtoA = makeStep( B, A ).setName( 'Update Height B->A' );
 
 // render: positionNode = vec3( positionLocal.x, positionLocal.y, select( readFromA, A.element( vertexIndex ), B.element( vertexIndex ) ) )
 // frame: renderer.compute( pingPong === 0 ? AtoB : BtoA, [ 8, 8, 1 ] ); readFromA.value = pingPong === 0 ? 0 : 1; pingPong = 1 - pingPong;
 // extra kernel: 100 floating "ducks" in a struct storage buffer sample the freshest height & normals; compute( NUM_DUCKS )
 ```
-Notes: `[8,8,1]` here is a dispatch of 8x8 **workgroups** of 16x16 (=128x128). Because the nodes are `compute( W*W, [16,16] )`, the shader still contains the numeric-count guard. `vertexIndex` doubles as the cell index because the plane has `WIDTH x WIDTH` vertices. Requested limit: `maxStorageBuffersInVertexStage: 2`.
+Notes: `[8,8,1]` here is a dispatch of 8x8 **workgroups** of 16x16 (=128x128). The height kernels are `computeKernel( [ 16, 16 ] )` nodes without a count, so the shader has no numeric-count guard. `vertexIndex` doubles as the cell index because the plane has `WIDTH x WIDTH` vertices. Requested limit: `maxStorageBuffersInVertexStage: 2`.
 
 ## 13. Compute on the WebGL2 fallback
 
 Supported via emulation in `WebGLBackend.compute`: the kernel is compiled as a vertex shader, drawn as `POINTS` under `RASTERIZER_DISCARD` with transform feedback writing output buffers, then buffers are swapped (ping-pong inside the backend; texture PBOs refreshed by `copyBufferToTexture`).
 
-Works: 1D numeric `count` kernels over storage buffers, `instanceIndex`, uniforms, `setPBO( true )` reads, `getArrayBufferAsync`, `trackTimestamp` (disjoint timer query).
+Works: 1D numeric `count` kernels over storage buffers, `instanceIndex`, uniforms, `setPBO( true )` reads, `getArrayBufferAsync`, `GPUTimer` (needs `EXT_disjoint_timer_query_webgl2`).
 Does not work / ignored:
 - Array dispatch and `IndirectStorageBufferAttribute` (warn once; uses `node.count`).
-- Storage textures (`StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `textureStore`).
+- Storage textures (`StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `textureStore`), `storageStruct()`.
 - Atomics (no GLSL path), `workgroupArray` shared memory, barriers (emitted as comments, so algorithms relying on them are wrong), subgroup ops, 
 - `IndirectStorageBufferAttribute`, `geometry.setIndirect`.
 - Several official compute examples are explicitly flagged `TODO: Fix example with WebGL backend` (birds, water); others call `WebGPU.isAvailable()` and bail out (texture, bitonic, reduce).
@@ -548,33 +568,33 @@ Practical rules: feature-detect with `renderer.backend.isWebGPUBackend`; give st
 - Avoid divergent branches and heavy `hash` chains per invocation when a precomputed buffer works.
 - Coalescing: index with `instanceIndex` linearly; structure-of-arrays (separate `positions`/`velocities`) is what every official example uses.
 - Don't read back per frame; keep data on the GPU. If needed, throttle (every N frames), read the minimum bytes (offset/count), reuse a `ReadbackBuffer`.
-- Batch: `renderer.compute( [ a, b, c ] )` shares one encoder/pass and one timestamp entry; many tiny dispatches have CPU overhead (each submits).
+- Batch: `renderer.compute( [ a, b, c ] )` shares one encoder/pass; many tiny dispatches have CPU overhead (each submits).
 - `compileComputeAsync( node )` once at load to avoid first-dispatch stutter; changing a uniform `.value` never rebuilds the pipeline.
 - Dispatch limits: `maxComputeWorkgroupsPerDimension` is folded automatically for number dispatches; extremely large counts still hit `maxStorageBufferBindingSize`/`maxBufferSize`: request larger via `requiredLimits` if the adapter allows.
 - Prefer `.toReadOnly()` on inputs that a kernel never writes (declares `var<storage, read>`); avoid binding more storage buffers than `maxStorageBuffersPerShaderStage`.
 - Frame-rate independent physics: pass dt (`deltaTime` or your own `uniform`).
-- Profile: `new WebGPURenderer( { trackTimestamp: true } )`, `renderer.resolveTimestampsAsync( THREE.TimestampQuery.COMPUTE )` then `renderer.info.compute.timestamp` (ms) and `renderer.info.compute.frameCalls` (webgpu_storage_buffer / compute_reduce examples).
+- Profile (r188): `const timer = new THREE.GPUTimer( renderer ); timer.begin(); renderer.compute( kernel ); const t = await timer.end();` gives `{ start, end, delta }` in ms for the passes issued in between, or `null` when the backend cannot time (needs the `timestamp-query` device feature); plus `renderer.info.compute.frameCalls` (webgpu_storage_buffer / compute_reduce examples). The `trackTimestamp` renderer option and `renderer.resolveTimestampsAsync()` were removed in r188 (they only warn now), and `renderer.info.compute.timestamp` is gone.
 
 ## 15. Debugging
 
 - `.setName()` on kernels, storage nodes and uniforms: names appear in generated WGSL and in the Inspector (`renderer.inspector = new Inspector()`), making `GPUValidationError` messages readable.
-- Print generated source: attach `.debug()` to a node inside the kernel (prints compute-stage code up to that node), or `renderer.debug.onNodeBuilderCreated = ( builder ) => {}` to hook the builder. `renderer.debug.getShaderAsync( scene, camera, object )` only returns vertex/fragment sources of a render object (no compute equivalent in r187).
+- Print generated source: attach `.debug()` to a node inside the kernel (prints compute-stage code up to that node), or `renderer.debug.onNodeBuilderCreated = ( builder ) => {}` to hook the builder. `renderer.debug.getShaderAsync( scene, camera, object )` only returns vertex/fragment sources of a render object (no compute equivalent in r188).
 - Errors: `renderer.onError`, `renderer.onDeviceLost`, `renderer.debug.checkShaderErrors = true` (default).
 - Verify data by reading back a small slice (`getArrayBufferAsync( attr, null, 0, 64 )`, byte counts) and logging it; `webgpu_compute_reduce.html` has a "Log Left/Right Side" button doing this with `ReadbackBuffer`.
 - Inspector `Memory` tab / `renderer.info.memory.storageAttributes(Size)`, `readbackBuffers`, `indirectStorageAttributes` show buffer budgets.
-- Timestamp profiling: section 14. `info.compute.timestamp` is 0 unless `trackTimestamp` is true and the device has `timestamp-query`.
+- GPU time profiling: `GPUTimer`, section 14. `timer.end()` resolves `null` when the device has no `timestamp-query`.
 - Typical symptoms: all zeros -> kernel not dispatched (forgot `renderer.compute`), wrong `count`, or output node never used; flicker/race -> read/write same buffer neighbors (use ping-pong) or missing barrier; NaN -> JS `-` on nodes (use `.negate()`), division by zero, uninitialized buffers; WebGPU validation "storage buffers in vertex stage" -> raise `requiredLimits.maxStorageBuffersInVertexStage`.
 
 ## 16. Pitfalls checklist
 
 1. `renderer.compute()` before `await renderer.init()` returns a Promise (warns); do init first or use `computeAsync`.
-2. Numeric `count` adds a bounds guard, but kernels with any barrier lose it (`allowEarlyReturns = false`).
+2. Numeric `count` adds a bounds guard, but kernels with any barrier or (r188) subgroup function lose it (`allowEarlyReturns = false`).
 3. `renderer.compute( node, [x,y,z] )` are workgroups; `renderer.compute( node, n )` is invocations. Since r187 both only work for `computeKernel()` nodes; passing a size for a `compute( count )` node throws `A dispatch size cannot be passed to "renderer.compute()" for nodes created with "compute( count )"`.
 4. Vertex/fragment stages see storage buffers read-only; write only in compute.
 5. `toAttribute()` vs `.element( instanceIndex )` in vertex shader: only the latter needs `requiredLimits.maxStorageBuffersInVertexStage`.
 6. Set `object.count` (Sprite/Mesh/Points) or InstancedMesh count manually; set `frustumCulled = false` for GPU-moved geometry.
-7. Atomics: int/uint only; reset counters in a separate dispatch; not in vertex stage.
-8. Struct buffers: pad to multiples of 4 floats; use `.get( 'name' )`.
+7. Atomics: int/uint only; reset counters in a separate dispatch or read-and-reset with `atomicExchange` (r188); not in vertex stage.
+8. Struct buffers: pad to multiples of 4 floats; use `.element( i ).get( 'name' )` with `storage()`, `.get( 'name' )` directly only with `storageStruct()` (r188).
 9. `onInit`/`renderer.compute( init )` ordering: init buffers before first render; compute nodes embedded in materials dispatch automatically each frame.
 10. JS operators on nodes (`-x`, `a * b`) do not work; use `.negate()`, `.mul()`, `.add()`.
 11. Storage textures: WebGPU only; pick `type` before first use; separate read-only/write-only nodes for ping-pong; don't sample while writing.
@@ -583,13 +603,15 @@ Practical rules: feature-detect with `renderer.backend.isWebGPUBackend`; give st
 14. `uniform().value` changes need no rebuild; changing which node is assigned to a material slot needs `material.needsUpdate = true`.
 15. `time` updates once per frame, not per dispatch; use your own uniform if you need per-dispatch variation.
 16. `ComputeNode.label()` deprecated (r179), use `setName()`.
+17. `storage( attr, type, count )`: the third argument was removed in r188 and is ignored; `storageElement()` was removed in r188, use `.element()`.
+18. `trackTimestamp` and `renderer.resolveTimestampsAsync()` were removed in r188 (warning only): time compute with `GPUTimer`.
 
 ## 17. See also
 
-API (sibling `threejs` skill, `references/api/`): `ComputeNode.md`, `ComputeBuiltinNode.md`, `WorkgroupInfoNode.md`, `BarrierNode.md`, `AtomicFunctionNode.md`, `SubgroupFunctionNode.md`, `StorageBufferNode.md`, `StorageTextureNode.md`, `StorageBufferAttribute.md`, `StorageInstancedBufferAttribute.md`, `IndirectStorageBufferAttribute.md`, `StorageTexture.md`, `Storage3DTexture.md`, `StorageArrayTexture.md`, `ReadbackBuffer.md`, `BitonicSort_BitonicSort.md`, `CountingSort.md`, `module-SortUtils.md`, `Renderer.md` (`compute`, `computeAsync`, `compileComputeAsync`, `getArrayBufferAsync`), `Info.md`, `TimestampQueryPool.md`, `InspectorBase.md`.
+API (sibling `threejs` skill, `references/api/`): `ComputeNode.md`, `ComputeBuiltinNode.md`, `WorkgroupInfoNode.md`, `BarrierNode.md`, `AtomicFunctionNode.md`, `SubgroupFunctionNode.md`, `StorageBufferNode.md`, `StorageStructNode.md`, `StorageTextureNode.md`, `StorageBufferAttribute.md`, `StorageInstancedBufferAttribute.md`, `IndirectStorageBufferAttribute.md`, `StorageTexture.md`, `Storage3DTexture.md`, `StorageArrayTexture.md`, `ReadbackBuffer.md`, `BitonicSort_BitonicSort.md`, `CountingSort.md`, `PrefixSum.md`, `module-SortUtils.md`, `Renderer.md` (`compute`, `computeAsync`, `compileComputeAsync`, `getArrayBufferAsync`), `Info.md`, `GPUTimer.md`, `TimestampQueryPool.md`, `InspectorBase.md`.
 
 Local guides: `tsl-guide/28-compute-stage.md`, `29-events.md`, `30-atomic.md`, `36-storage.md`, `37-storage-texture.md`, `38-storage-array.md`, `22-struct.md`, `26-loop.md`, `66-debug.md`, `73-setname.md`; `webgpu-renderer.md` (init, limits, timestamps).
 
-Examples (three.js r187 `examples/`): webgpu_compute_particles, webgpu_compute_particles_rain, webgpu_compute_particles_snow, webgpu_compute_particles_fluid (atomics, fixed point, structs), webgpu_compute_points, webgpu_compute_texture, webgpu_compute_texture_pingpong, webgpu_compute_texture_3d, webgpu_compute_geometry, webgpu_compute_birds, webgpu_compute_water, webgpu_compute_cloth (verlet, spring lists, PBO), webgpu_compute_audio (readback), webgpu_compute_reduce (workgroup + subgroup reductions, timestamps), webgpu_compute_sort_bitonic, webgpu_meshlets_* (r187 replacement for webgpu_compute_rasterizer: atomics, indirect), webgpu_storage_buffer (WebGPU vs WebGL side-by-side), webgpu_struct_drawindirect, webgpu_particles (indirect), webgpu_tsl_compute_attractors_particles, webgpu_instance_*.
+Examples (three.js r188 `examples/`): webgpu_compute_particles, webgpu_compute_particles_rain, webgpu_compute_particles_snow, webgpu_compute_particles_fluid (atomics, fixed point, structs), webgpu_compute_points, webgpu_compute_texture, webgpu_compute_texture_pingpong, webgpu_compute_texture_3d, webgpu_compute_geometry, webgpu_compute_birds, webgpu_compute_water, webgpu_compute_cloth (verlet, spring lists, PBO), webgpu_compute_audio (readback), webgpu_compute_reduce (workgroup + subgroup reductions, GPUTimer), webgpu_compute_sort_bitonic, webgpu_compute_prefix_sum (r188), webgpu_meshlets_* (r187 replacement for webgpu_compute_rasterizer: atomics, indirect), webgpu_storage_buffer (WebGPU vs WebGL side-by-side), webgpu_struct_drawindirect, webgpu_particles (indirect), webgpu_tsl_compute_attractors_particles, webgpu_instance_*.
 
 Official: https://threejs.org/docs/#ComputeNode, https://threejs.org/docs/#StorageBufferNode, https://threejs.org/manual/#en/webgpurenderer, https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language

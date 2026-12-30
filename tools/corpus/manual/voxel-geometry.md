@@ -1068,7 +1068,7 @@ The code above checks a map of cell ids to meshes. If we ask for a cell that doe
 
 Some notes:
 
-`RayCaster` might have worked just fine. I didn't try it. Instead I found a voxel specific raycaster (https://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.42.3443&rep=rep1&type=pdf). that is optimized for voxels.
+`RayCaster` might have worked just fine. I didn't try it. Instead I found a voxel specific raycaster (https://www.researchgate.net/publication/2611491_A_Fast_Voxel_Traversal_Algorithm_for_Ray_Tracing). that is optimized for voxels.
 
 I made `intersectRay` part of VoxelWorld because it seemed like if it gets too slow we could raycast against cells before raycasting on voxels as a simple speed up if it becomes too slow.
 

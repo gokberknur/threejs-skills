@@ -154,7 +154,7 @@ Applies the given Quaternion to this vector.
 
  | **q**  |
 
-The Quaternion.   | **Returns:** A reference to this vector.
+The Quaternion (assumed to be normalized).   | **Returns:** A reference to this vector.
 
 ### .ceil() : Vector3
 
@@ -207,11 +207,11 @@ The vector to copy.   | **Returns:** A reference to this vector.
 
 ### .cross( v : Vector3 ) : Vector3
 
-Calculates the cross product of the given vector with this instance.
+Calculates the cross product of this vector and the given one (in that order) and stores the result in this instance.
 
  | **v**  |
 
-The vector to compute the cross product with.   | **Returns:** The result of the cross product.
+The vector to compute the cross product with.   | **Returns:** A reference to this vector.
 
 ### .crossVectors( a : Vector3, b : Vector3 ) : Vector3
 

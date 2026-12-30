@@ -29,6 +29,26 @@ glowMaterial.mrtNode = mrt( {
 } );
 ```
 
+### Motion Vectors
+
+Temporal effects such as TRAA, motion blur, SSR and SSGI reproject the previous frame with motion vectors written to an MRT attachment:
+
+::: api velocity : vec2 - The screen-space motion of the fragment since the previous frame, the difference between the current and previous position in NDC space (`xy`, Y up). Skinned, morphed, instanced and batched meshes are supported. :::
+
+::: api velocityViewZ : float - The change of the view-space depth of the fragment since the previous frame. It depends on the uniforms of `velocity`, so both must be used in the same material. :::
+
+```js
+import { pass, mrt, output, normalView, velocity, velocityViewZ, vec3 } from 'three/tsl';
+
+const scenePass = pass( scene, camera );
+
+scenePass.setMRT( mrt( {
+	output,
+	normal: normalView,
+	velocity: vec3( velocity, velocityViewZ )
+} ) );
+```
+
 ```tsl splitView
 import 'scenes/shaderball';
 import { pass, mrt, output, normalWorld, positionWorld, screenUV, step, mix } from 'three/tsl';

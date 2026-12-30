@@ -169,7 +169,7 @@ Returns the AO result of the effect as a texture node.   **Returns:** A texture 
 
 ### .getGINode() : PassTextureNode
 
-Returns the GI result of the effect as a texture node. The texture holds the indirect diffuse irradiance, ready to be added to the lighting via `builtinGIContext()`.   **Returns:** A texture node that represents the GI result of the effect.
+Returns the GI result of the effect as a texture node. The texture holds the indirect diffuse irradiance, ready to be applied to the lighting via `builtinIndirectDiffuseContext()`.   **Returns:** A texture node that represents the GI result of the effect.
 
 ### .setSize( width : number, height : number )
 

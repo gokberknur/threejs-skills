@@ -25,12 +25,12 @@ Constructs a new PMREM node.
 The input texture.  |
  | **uvNode**  |
 
-The uv node.
+The world space sampling direction.
 
 Default is `null`.  |
  | **levelNode**  |
 
-The level node.
+The roughness in the `[0, 1]` range, converted to a mip level internally.
 
 Default is `null`.  |
 
@@ -38,7 +38,7 @@ Default is `null`.  |
 
 ### .levelNode : Node.<float>
 
-The level node.
+The roughness in the `[0, 1]` range, converted to a mip level internally.
 
 ### .updateBeforeType : string
 
@@ -48,7 +48,7 @@ Default is `'render'`.   **Overrides:** Node#updateBeforeType
 
 ### .uvNode : Node.<vec3>
 
-The uv node.
+The world space sampling direction.
 
 ### .value : Texture
 

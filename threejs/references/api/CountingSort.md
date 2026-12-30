@@ -114,6 +114,10 @@ Executes a complete counting sort on the CPU, updating CountingSort#orderAttribu
 
 A function taking an element index and returning its bin (a plain number in `[0, binCount)`).  |
 
+### .dispose()
+
+Frees the GPU-related resources allocated by this instance. Call this method whenever this instance is no longer used in your app.
+
 ### .enableWebGLBuffers()
 
 Enables the WebGL-specific storage buffer path (PBO + dynamic draw usage) for the order buffer. Only needed when CountingSort#computeCPU is used with the WebGL backend of WebGPURenderer.

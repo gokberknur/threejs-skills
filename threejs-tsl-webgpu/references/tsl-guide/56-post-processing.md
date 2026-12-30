@@ -143,6 +143,15 @@ Effects are encapsulated into reusable nodes from `three/addons/tsl/display/` th
 - **options**: `Object` - (Optional) Additional options.
 :::
 
+::: api reprojectedBeauty( beautyPass, prePass ) : ReprojectedBeautyNode - Reprojects the beauty of the previous frame into the current one, so screen-space effects such as SSR or SSGI can trace it before the beauty of the current frame is rendered. RGB holds the color, alpha the history support. Import from `three/addons/tsl/display/ReprojectedBeautyNode.js`.
+- **beautyPass**: `PassNode` - The beauty pass, rendered after the effect.
+- **prePass**: `PassNode` - The pre-pass providing the depth and a `velocity` output with `vec3( velocity, velocityViewZ )`.
+:::
+
+::: api safeHalfFloat( color ) : vec4 - Sanitizes a color so it is safe for half float render targets, e.g. the history of temporal effects. NaN and negative values become `0`, values above the half float range, including infinity, become `65504`.
+- **color**: `vec4` - The color to sanitize.
+:::
+
 ```tsl bloomExample
 import 'scenes/shaderball';
 import { pass } from 'three/tsl';

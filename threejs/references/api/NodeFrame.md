@@ -86,9 +86,13 @@ Used to control the Node#update call.
 
 ## Methods
 
-### .update()
+### .update( deltaTime : number )
 
-Updates the internal state of the node frame. This method is called by the renderer in its internal animation loop.
+Updates the internal state of the node frame.
+
+ | **deltaTime**  |
+
+Optional delta time in seconds.  |
 
 ### .updateAfterNode( node : Node )
 

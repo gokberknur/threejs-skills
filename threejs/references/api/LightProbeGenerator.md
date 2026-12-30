@@ -12,28 +12,15 @@ LightProbeGenerator is an addon, and must be imported explicitly, see Installati
 import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
 ```
 
+  **Deprecated:** since r188. Use LightProbeGrid or Scene#environment instead.
+
 ## Static Methods
 
-### .fromCubeRenderTarget( renderer : WebGPURenderer  | WebGLRenderer, cubeRenderTarget : CubeRenderTarget  | WebGLCubeRenderTarget ) : Promise.<LightProbe> (async)
+### .fromCubeRenderTarget() : Promise.<LightProbe> (async)
+  **Deprecated:** since r188. Use LightProbeGrid or Scene#environment instead.   **Returns:** A Promise that resolves with an empty light probe.
 
-Creates a light probe from the given (radiance) environment map. The method expects that the environment map is represented as a cube render target.
-
-The cube render target must be in RGBA so `cubeRenderTarget.texture.format` must be set to RGBAFormat.
-
- | **renderer**  |
-
-The renderer.  |
- | **cubeRenderTarget**  |
-
-The environment map.   | **Returns:** A Promise that resolves with the created light probe.
-
-### .fromCubeTexture( cubeTexture : CubeTexture ) : LightProbe
-
-Creates a light probe from the given (radiance) environment map. The method expects that the environment map is represented as a cube texture.
-
- | **cubeTexture**  |
-
-The environment map.   | **Returns:** The created light probe.
+### .fromCubeTexture() : LightProbe
+  **Deprecated:** since r188. Use LightProbeGrid or Scene#environment instead.   **Returns:** An empty light probe.
 
 ## Source
 

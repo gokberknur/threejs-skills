@@ -1,4 +1,4 @@
-# Rendering Strategies: Frame Budget, Shadows, Lights, Overdraw, Post-processing, Measuring (three.js r187)
+# Rendering Strategies: Frame Budget, Shadows, Lights, Overdraw, Post-processing, Measuring (three.js r188)
 
 ## When to read this
 
@@ -154,14 +154,14 @@ Caveats: each change reallocates buffers (a hitch), so step in coarse increments
 renderer.setAnimationLoop((time, frame) => { ... renderer.render(scene, camera); });
 renderer.setAnimationLoop(null);   // stop
 
-// WebGPURenderer: initialize first (render() throws before init in r187)
+// WebGPURenderer: initialize first (render() throws before init in r188)
 await renderer.init();
 renderer.setAnimationLoop(animate);
 ```
 
 - The docs advise defining the loop with `setAnimationLoop` rather than manual rAF for best compatibility: it is required for WebXR (the XR session has its own frame callback, not `window.requestAnimationFrame`) and works inside workers.
 - For on-demand rendering use plain `requestAnimationFrame` as above, or `setAnimationLoop` that you null out when idle.
-- WebGPURenderer: `render()` is synchronous but throws if called before `await renderer.init()` (`Renderer.render` in r187). `renderAsync`, `clearAsync`, `hasFeatureAsync`, `initTextureAsync`, `waitForGPU` are deprecated. `setAnimationLoop` returns a promise and handles init for you.
+- WebGPURenderer: `render()` is synchronous but throws if called before `await renderer.init()` (`Renderer.render` in r188). `renderAsync`, `clearAsync`, `hasFeatureAsync`, `initTextureAsync`, `waitForGPU` are deprecated. `setAnimationLoop` returns a promise and handles init for you.
 - Multiple `render` calls in one frame (post-processing, multi-view): `renderer.info.autoReset = false` and `renderer.info.reset()` per frame to get meaningful totals.
 - `renderer.autoClear = false` when you composite several renders (`clear` manually; `autoClearDepth` etc.), saving redundant clears.
 
@@ -287,11 +287,11 @@ Budget rules (rule of thumb unless stated):
    light.shadow.autoUpdate = false;
    light.shadow.needsUpdate = true;           // refresh when the scene changes
    ```
-   `WebGLShadowMap` skips a shadow when `autoUpdate === false && needsUpdate === false`; the flag resets after the update. WebGPURenderer's `renderer.shadowMap` config has `enabled`, `transmitted`, `type` only, so use the per-light flags there (source: `ShadowNode.js` checks `shadow.needsUpdate || shadow.autoUpdate`). Common hybrid: static shadow for the world (baked into one light), dynamic shadow only for the moving hero via a second light with a small tight frustum.
+   `WebGLShadowMap` skips a shadow when `autoUpdate === false && needsUpdate === false`; the flag resets after the update. WebGPURenderer's `renderer.shadowMap` config has `enabled`, `transmitted`, `type` only, so use the per-light flags there (source: `ShadowBaseNode.js` checks `shadow.needsUpdate || shadow.autoUpdate`). Common hybrid: static shadow for the world (baked into one light), dynamic shadow only for the moving hero via a second light with a small tight frustum.
 6. Filter type (`renderer.shadowMap.type`): `BasicShadowMap` (hard, cheapest), `PCFShadowMap` (default, filtered), `VSMShadowMap` (soft, uses extra blur passes each update controlled by `shadow.radius` and `shadow.blurSamples`, and a second map: heavier, light-bleeding artifacts). `PCFSoftShadowMap` is deprecated since r186 (use `PCFShadowMap`). `light.shadow.radius` blurs edges (values above 1 take effect for PCF/VSM depending on type; very high values band without a larger map). Avoid VSM on mobile.
 7. Bias: tune `shadow.bias` and `shadow.normalBias` once to remove acne; do not compensate by raising map size.
 8. `light.shadow.dispose()` / remove light and dispose the map when removing shadowed lights; changing the number of shadow-casting lights after the first render changes the shader (new program) so do it at load time.
-9. For lots of static lighting use baked lightmaps / AO maps ("lightmaps and or ambient occlusion maps to pre-compute the effects of lighting offline", manual) or `ProgressiveLightMap` (`webgpu_shadowmap_progressive.html`). The manual also suggests: many lights, but only one directional light generating shadows.
+9. For lots of static lighting use baked lightmaps / AO maps ("lightmaps and or ambient occlusion maps to pre-compute the effects of lighting offline", manual) or, on WebGPURenderer, `ProgressiveLightMap` from `three/addons/misc/ProgressiveLightMapGPU.js` (`webgpu_baking_shadowmap.html`; the WebGL addon `ProgressiveLightMap.js` was removed in r188). The manual also suggests: many lights, but only one directional light generating shadows.
 10. Shadow-casting transmissive / transparent objects: `shadowMap.transmitted` (WebGPU config) enables light transmission through non-opaque materials: leave off unless required.
 11. `webgl_shadowmap_performance.html` is the reference for casters count vs fps.
 
@@ -304,7 +304,7 @@ Forward rendering in three.js evaluates every light in every lit fragment of eve
 Rules of thumb:
 
 - Aim for single-digit dynamic light counts on desktop and 1 to 3 on mobile; `PointLight`/`SpotLight` cost more than directional or hemisphere/ambient; `RectAreaLight` is expensive; with WebGLRenderer it needs `RectAreaLightUniformsLib.init()` (`three/addons/lights/RectAreaLightUniformsLib.js`).
-- Cheap ambient: `AmbientLight`, `HemisphereLight`, `LightProbe` (spherical harmonics), or an IBL `scene.environment` (PMREM, evaluated as one lookup) instead of many fill lights.
+- Cheap ambient: `AmbientLight`, `HemisphereLight`, or an IBL `scene.environment` (PMREM, evaluated as one lookup) instead of many fill lights. `LightProbe` is deprecated in r188 and no longer lights anything; for baked local irradiance use a `LightProbeGrid` (`LightProbeGridWebGL` with WebGLRenderer). Since r188 `AmbientLight` and `HemisphereLight` also add specular reflections to `MeshStandardMaterial` / `MeshPhysicalMaterial`, so lower their `intensity` when they only fill next to an environment map.
 - Bake static lighting (lightmaps, `material.lightMap`, `aoMap`); use emissive meshes for glows; fake small lights with unlit additive sprites/decals.
 - Cheaper materials: `MeshLambertMaterial` / `MeshPhongMaterial` / `MeshToonMaterial` for lighting cost much lower than `MeshStandardMaterial` / `MeshPhysicalMaterial` (physical adds clearcoat, sheen, transmission, iridescence branches that are compiled only when used, but then cost heavily; `transmission` renders an extra scene pass).
 - Keep light count constant at runtime: fade intensities to 0 instead of adding/removing lights. WebGPURenderer addon `DynamicLighting` does this for you.
@@ -326,7 +326,7 @@ renderer.lighting = new DynamicLighting({
 
 - `ClusteredLighting` (docs): "suitable for 3D scenes with many point lights and real depth complexity": partitions the view frustum into a 3D grid (XY tile size in pixels x exponential Z slices) and lights are assigned to clusters; fragment cost depends on lights per cluster, not total lights. Tune `tileSize` (smaller = finer cull, more cluster overhead), `zSlices`, and `maxLightsPerCluster` (overflow lights are dropped). Example: `webgpu_lights_clustered.html`. Only point lights are documented as clustered ("Maximum number of point lights").
 - `DynamicLighting`: trades a fixed worst-case per-fragment cost (arrays sized by `max*`) for no recompile when lights come and go; set the maxima to what you really use.
-- Both are WebGPURenderer (node-based) only. The r187 examples are `webgpu_lights_clustered.html` and, new in r187, `webgpu_lights_clustered_city.html` (there is no `webgpu_lights_tiled.html`).
+- Both are WebGPURenderer (node-based) only. The r188 examples are `webgpu_lights_clustered.html` and `webgpu_lights_clustered_city.html` (added in r187) (there is no `webgpu_lights_tiled.html`).
 - Light shadows remain separate: clustering does not make shadow-casting point lights cheap.
 
 ---
@@ -392,6 +392,7 @@ renderPipeline.outputNode = scenePass.getTextureNode().add(bloomed);
 Budget and techniques:
 
 - Half-resolution (or lower) for blur-like effects: bloom, SSAO/GTAO (`ao()` from `GTAONode`), SSR, DOF, volumetrics, god rays. They are low-frequency; half res is a quarter of the cost. `PassNode.setResolutionScale`, `BloomNode.setResolutionScale`, `GaussianBlurNode` has a `resolutionScale` option; in `EffectComposer`, pass `Vector2(w/2, h/2)` to `UnrealBloomPass` (its `resolution` argument) and size custom passes explicitly.
+- Removed in r188 from the WebGL `EffectComposer` addons: `SSAOPass`, `SAOPass`, `GTAOPass`, `SSRPass` and `TAARenderPass`. WebGLRenderer has no built-in screen-space AO or reflection pass any more: bake AO into an `aoMap`, or move to WebGPURenderer, where they are nodes (`GTAONode` via `ao()`, `SSAONode`, `SSRNode`).
 - Combine passes: do tone mapping + color grading + vignette in a single shader/node chain rather than separate passes; every extra full-screen target is memory plus bandwidth.
 - Skip buffers you do not need: depth/normal/velocity outputs are only requested when an effect needs them.
 - MRT (multiple render targets): one geometry pass writes several attachments (color, normals, velocity, emissive). It is cheaper than re-rendering the scene per attachment, but bandwidth and memory scale with attachment count and format. `scenePass.setMRT(mrt({ output, normal: normalView }))` (`PassNode.setMRT`, `MRTNode`); for the renderer itself `renderer.setMRT(mrt)` / `getMRT()`. Use narrow formats where possible (see `shader-and-webgpu-perf.md`).
@@ -402,13 +403,13 @@ Budget and techniques:
 | FXAA | `fxaa()` node (`FXAANode`), `FXAAPass` (WebGL composer) | One cheap full-screen pass | Blurs slightly; needs sRGB input so for `RenderPipeline` set `outputColorTransform = false` and apply `renderOutput(scenePass)` first |
 | SMAA | `smaa()` (`SMAANode`), `SMAAPass` | A few passes | Sharper than FXAA |
 | MSAA | `new WebGLRenderer({ antialias: true })`, `new WebGPURenderer({ antialias: true, samples: 4 })`, render target `samples` | N x color + depth memory & bandwidth, resolve | Best edges for geometry, does not fix shader aliasing; with `EffectComposer` set `samples` on the composer's render target (`new WebGLRenderTarget(w, h, { samples: 4 })`) because the canvas `antialias` flag does not apply to offscreen buffers |
-| TAA / TRAA | `traa()` (`TRAANode`), `TAARenderPass` | Needs velocity + history buffers, per-frame camera jitter | Docs: "MSAA must be disabled when TRAA is in use". Reduces shader aliasing and cleans alphaHash noise; ghosting on fast motion |
+| TAA / TRAA | `traa()` (`TRAANode`); the WebGL `TAARenderPass` was removed in r188 (use `SSAARenderPass`) | Needs velocity + history buffers, per-frame camera jitter | Docs: "MSAA must be disabled when TRAA is in use". Reduces shader aliasing and cleans alphaHash noise; ghosting on fast motion |
 | SSAA | `ssaaPass` (`SSAAPassNode`), `SSAARenderPass` | Re-renders the whole scene N times | Docs: "extremely expensive"; only for stills / screenshots |
 
 - Pick one AA technique. MSAA + bloom chain: only the main scene target needs MSAA; effect targets must not be multisampled.
 - Float precision: `HalfFloatType` buffers for HDR; `UnsignedByteType` (`outputBufferType`) saves bandwidth when HDR is not needed (WebGPURenderer default is HalfFloat).
 - When post-processing is on, tone mapping is applied by the output transform of the pipeline; `Material.toneMapped` is ignored with post-processing (docs). Avoid double tone mapping.
-- WebGLRenderer also has `renderer.setEffects(effects)` ("sets the post-processing effects to be applied after rendering", r187 API) as a lighter path; verify its supported effect classes in the release you use.
+- WebGLRenderer also has `renderer.setEffects(effects)` ("sets the post-processing effects to be applied after rendering", r188 API) as a lighter path; verify its supported effect classes in the release you use.
 - Update expensive effects at lower frequency when the camera is static: AO and reflections can accumulate or skip frames; with on-demand rendering (section 2) post-processing stops costing power entirely while idle.
 - Dispose composer / pipeline (`dispose()`) on teardown (render targets).
 - Examples: `webgl_postprocessing_*` family, `webgpu_postprocessing_*` family (the latter show node-based chains).
@@ -473,7 +474,7 @@ Runtime flags:
 - `renderer.debug.checkShaderErrors = false` in production: skips program link/compile status checks (documented performance gain; keep enabled in development; shader errors then fail silently).
 - `renderer.info.autoReset`, `renderer.sortObjects`, `renderer.shadowMap.*`, `renderer.autoClear`.
 - `renderer.toneMapping`: cheap in-shader per-fragment op; skip when output goes through post-processing tone mapping.
-- WebGPURenderer: `antialias`, `samples`, `forceWebGL` (WebGL2 backend fallback), `outputBufferType` (HalfFloat default; `UnsignedByteType` saves memory/bandwidth), `outputType`, `multiview` (WebXR single-pass stereo), `trackTimestamp`, `alpha` (default `true`). Custom `ShaderMaterial` / `onBeforeCompile` are not supported with WebGPURenderer (port to nodes/TSL).
+- WebGPURenderer: `antialias`, `samples`, `forceWebGL` (WebGL2 backend fallback), `outputBufferType` (HalfFloat default; `UnsignedByteType` saves memory/bandwidth), `outputType`, `multiview` (WebXR single-pass stereo), `alpha` (default `true`). `trackTimestamp` was removed in r188 (use `GPUTimer`, section 13.3). Custom `ShaderMaterial` / `onBeforeCompile` are not supported with WebGPURenderer (port to nodes/TSL).
 - Context hygiene: one renderer per page where possible (see `textures-and-memory.md`).
 
 ---
@@ -490,7 +491,7 @@ Checklist:
 4. Lights: 1 to 3 plus IBL; bake the rest. Use `MeshLambertMaterial`/`MeshPhongMaterial`/`MeshBasicMaterial` with baked lighting where PBR fidelity is not needed.
 5. Textures: KTX2 (ETC1S/UASTC) transcoded to ASTC/ETC2; max 1024 to 2048 for most maps; mipmaps on; anisotropy 2 to 4; no 4K textures in bulk (`textures-and-memory.md`). Memory limits on iOS Safari are tight.
 6. Check device limits: `renderer.capabilities.maxTextures` (texture units per shader; PBR + shadows + env can approach the limit), `maxTextureSize`, `maxVertexTextures` (needed for `BatchedMesh`/bone/morph textures), `maxVaryings`, `maxVertexUniforms`/`maxFragmentUniforms`, `maxSamples`, `getMaxAnisotropy()`.
-7. Float textures / render targets: `HalfFloatType` is broadly renderable in WebGL2 when the `EXT_color_buffer_half_float` / `EXT_color_buffer_float` extensions exist (three.js enables them as available); `FloatType` filtering (`OES_texture_float_linear`) is not guaranteed on mobile: check `renderer.extensions.has('OES_texture_float_linear')` (WebGLRenderer.extensions) before relying on linear filtering of float data, otherwise use `NearestFilter` or half float.
+7. Float textures / render targets: `HalfFloatType` is broadly renderable in WebGL2 when the `EXT_color_buffer_half_float` / `EXT_color_buffer_float` extensions exist (three.js enables them as available); `FloatType` filtering (`OES_texture_float_linear`) is not guaranteed on mobile: check `renderer.extensions.has('OES_texture_float_linear')` (WebGLRenderer.extensions) before relying on linear filtering of float data, otherwise use `NearestFilter` or half float. Since r188 WebGLRenderer falls back to nearest filtering by itself (with a warning) when a `FloatType` texture asks for linear filtering without the extension.
 8. `precision`: default `highp`; many mobile GPUs report `highp` in the fragment stage nowadays, but `mediump` may be faster. Use `mediump` only for color-only math and test visually; keep positions/UV/world-space math in `highp` (set `material.precision` per material).
 9. Avoid `discard`-heavy overdraw, large transparent particles, full-screen post-processing chains (tile GPUs pay a bandwidth penalty to leave and re-enter tiles).
 10. Prefer fewer, larger draw calls and static batching; avoid per-frame CPU matrix churn. Mobile CPUs are 3x to 10x slower than desktop (rule of thumb).
@@ -518,7 +519,7 @@ Principles: measure on the target device in a production build; one change at a 
 
 ### 13.1 renderer.info (per frame, both renderers)
 
-See `draw-calls-and-geometry.md` section 2. WebGL: `info.render.calls/triangles/points/lines`, `info.memory.geometries/textures`, `info.programs`. WebGPU: `info.render.drawCalls/frameCalls/triangles/timestamp`, `info.memory.*Size`, `info.compute.*`.
+See `draw-calls-and-geometry.md` section 2. WebGL: `info.render.calls/triangles/points/lines`, `info.memory.geometries/textures`, `info.programs`. WebGPU: `info.render.drawCalls/frameCalls/triangles`, `info.memory.*Size`, `info.compute.*` (the `timestamp` fields are gone in r188, see 13.3).
 
 ### 13.2 stats.js (frame time overlay)
 
@@ -538,44 +539,48 @@ function animate() {
 
 This is CPU-side wall time between begin/end; it does not include GPU execution time (the GPU runs asynchronously), but frame-to-frame time (FPS panel) does reflect GPU stalls.
 
-### 13.3 GPU timestamps (WebGPURenderer)
+### 13.3 GPU time: `GPUTimer` (WebGPURenderer, r188)
 
-Requires the `timestamp-query` WebGPU feature (Chrome with WebGPU; check `renderer.hasFeature('timestamp-query')` after `await renderer.init()`).
+Needs the `timestamp-query` WebGPU feature (check `renderer.hasFeature('timestamp-query')` after `await renderer.init()`) or, on the WebGL 2 backend, `EXT_disjoint_timer_query_webgl2`.
 
 ```js
 import * as THREE from 'three/webgpu';
 
-const renderer = new THREE.WebGPURenderer({ trackTimestamp: true }); // backend option; also set by Inspector
-await renderer.init();
+const renderer = new THREE.WebGPURenderer();
+await renderer.init();                          // GPUTimer.begin() throws before init
 
-async function frame() {
-  renderer.render(scene, camera);
-  // Resolve outstanding queries (async: reads GPU timestamps back without stalling the frame)
-  await renderer.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);   // 'render'
-  await renderer.resolveTimestampsAsync(THREE.TimestampQuery.COMPUTE);   // 'compute'
-  console.log(renderer.info.render.timestamp, renderer.info.compute.timestamp); // milliseconds of GPU time
+const renderTimer = new THREE.GPUTimer(renderer);
+
+function frame() {
+  renderTimer.begin();
+  renderer.render(scene, camera);               // every render and compute pass issued here is timed
+  renderTimer.end().then((gpu) => {             // resolves later, after the GPU readback
+    if (gpu !== null) console.log(gpu.delta);   // milliseconds of GPU time; null: the backend cannot time
+  });
 }
 ```
 
 Facts:
 
-- `trackTimestamp` is a WebGPURenderer / backend constructor parameter (default `false`; it is only effective if the adapter supports `timestamp-query`); the examples `webgpu_compute_reduce.html`, `webgpu_storage_buffer.html` use `new THREE.WebGPURenderer({ antialias: false, trackTimestamp: true })`. The `TimestampQuery` constants are `COMPUTE: 'compute'` and `RENDER: 'render'` (exported from `three`/`three/webgpu`).
-- `resolveTimestampsAsync(type = 'render')` stores the duration into `renderer.info[type].timestamp`. Do not `await` it inside the render path in a way that serializes frames; fire it (examples call it without awaiting each frame) and read `info` when ready. `TimestampQueryPool` (abstract; implementations `WebGPUTimestampQueryPool`, and a WebGL-fallback pool in `webgl-fallback`) holds `currentQueryIndex`, `maxQueries` (default 256 queries per pool: very large numbers of render passes per frame can exhaust it), `lastValue`, `getTimestamp(uid)`, `resolveQueriesAsync()`.
-- Timestamp results are GPU durations summed per context; they tell you whether you are GPU bound (render timestamp near frame time) or CPU bound (render timestamp much shorter than frame time).
-- On the WebGL2 fallback backend timestamp queries use `EXT_disjoint_timer_query_webgl2` when available (`WebGLTimestampQueryPool`).
-- WebGLRenderer has no built-in timestamp API; use Spector.js, browser tools, or the third-party `EXT_disjoint_timer_query_webgl2` directly.
+- `GPUTimer` (new in r188, exported from `three/webgpu`) measures the render and compute passes issued between `begin()` and `end()`, from the start of the first pass to the end of the last one. `end()` returns a promise of `{ start, end, delta }` in milliseconds. `delta` is the duration (`0` when no pass ran). `start` and `end` are GPU timestamps that compare only with each other; they are `null` on the WebGL 2 backend, which measures the duration only. The whole result is `null` when the backend has no timer queries.
+- Removed in r188: the `trackTimestamp` constructor option, `renderer.resolveTimestampsAsync()` and the `renderer.info.render.timestamp` / `renderer.info.compute.timestamp` fields. The option and the method still exist but only log a warning (the method resolves `null`). No option replaces them: the WebGPU backend requests `timestamp-query` whenever the adapter offers it, and allocates queries only while a timer is active.
+- Do not `await timer.end()` in a way that serializes frames: read the promise when it resolves (a timer can begin its next measurement before the last result is read). `webgpu_storage_buffer.html` times compute and render with two timers and awaits both promises with `Promise.all`; `webgpu_compute_reduce.html` times its compute passes.
+- Several timers can be active at once: each timestamp query is credited to every timer that was active when it was allocated (`TimestampQueryPool`). One timer around the whole frame plus one per pass works.
+- `TimestampQueryPool` (abstract; implementations `WebGPUTimestampQueryPool` and `WebGLTimestampQueryPool`) is internal and was rebuilt around timers in r188: `beginTimer()`, `endTimer(timer)`, `getDuration(timer)`, `resolveQueries()`. The WebGPU pool holds 4096 queries per query set and continues in another set when one fills up, so no query is dropped (source comment).
+- `delta` tells you whether you are GPU bound (near the frame time) or CPU bound (much shorter than the frame time).
+- WebGLRenderer has no built-in GPU timer; use Spector.js, browser tools, or `EXT_disjoint_timer_query_webgl2` directly.
 
 ### 13.4 Inspector addon (WebGPURenderer)
 
 ```js
 import { Inspector } from 'three/addons/inspector/Inspector.js';
 
-renderer.inspector = new Inspector();       // sets trackTimestamp = true after init and shows the panel
+renderer.inspector = new Inspector();       // shows the panel; times each render and compute call with its own GPUTimer
 await renderer.init();
 const gui = renderer.inspector.createParameters('Settings');   // tweak parameters live while watching the Performance tab
 ```
 
-Tabs in r187 (`examples/jsm/inspector/tabs`): Performance (frame, CPU/GPU times via the timestamp pools), Memory (GPU resource usage), Timeline, Console (captures three.js warnings), Settings, Viewer (inspect render targets / textures), Parameters; extensions `tsl-graph`, `color-grading`. It resolves timestamps for compute and render each frame itself (`RendererInspector.resolveTimestamp`). `InspectorBase` is the base class for custom inspectors (hooks: `begin`, `finish`, `beginRender`, `finishRender`, `beginCompute`, `finishCompute`, `inspect(node)`); use it to forward metrics to your own telemetry. Examples: `webgpu_performance.html`, `webgpu_instance_mesh.html`, `webgpu_compute_particles.html`.
+Tabs in r188 (`examples/jsm/inspector/tabs`): Performance (frame, CPU/GPU times; passes grouped by name since r188), Memory (GPU resource usage; since r188 also a tree of resources by the render or compute call that created them, from `renderer.info.resources`), Timeline, Console (captures three.js warnings), Settings, Viewer (inspect render targets / textures), Parameters; extensions `tsl-graph`, `color-grading`. It times every compute and render call itself with one `GPUTimer` each (`RendererInspector._beginTimer` / `_endTimer`), so you create no timers for it. `InspectorBase` is the base class for custom inspectors (hooks: `begin`, `finish`, `beginRender`, `finishRender`, `beginCompute`, `finishCompute`, `inspect(node)`); use it to forward metrics to your own telemetry. Examples: `webgpu_performance.html`, `webgpu_instance_mesh.html`, `webgpu_compute_particles.html`.
 
 ### 13.5 Browser tools
 
@@ -588,7 +593,7 @@ Tabs in r187 (`examples/jsm/inspector/tabs`): Performance (frame, CPU/GPU times 
 
 ### 13.6 Procedure
 
-1. Identify CPU vs GPU (section 1; Chrome Performance panel; timestamps).
+1. Identify CPU vs GPU (section 1; Chrome Performance panel; `GPUTimer`).
 2. Log `info` baselines (calls, triangles, programs, textures, memory).
 3. Remove features one by one (shadows, post, MSAA, transparency, lights) to find the dominant cost.
 4. Fix biggest first; re-measure on the slowest target.
@@ -598,9 +603,9 @@ Tabs in r187 (`examples/jsm/inspector/tabs`): Performance (frame, CPU/GPU times 
 
 ## 14. See also
 
-API pages: `../threejs/references/api/WebGLRenderer.md` (`info`, `setPixelRatio`, `shadowMap`, `debug`, `powerPreference`, `precision`, `setAnimationLoop`, `setEffects`), `Renderer.md` and `WebGPURenderer.md` (options, `samples`, `setMRT`, `isOccluded`, `compileAsync`), `Info.md`, `TimestampQueryPool.md`, `InspectorBase.md`, `LightShadow.md`, `DirectionalLightShadow.md`, `PointLightShadow.md`, `CSM.md`, `CSMShadowNode.md`, `TileShadowNode.md`, `ClusteredLighting.md`, `DynamicLighting.md`, `Material.md` (`alphaTest`, `alphaHash`, `alphaToCoverage`, `depthWrite`, `forceSinglePass`, `precision`, `colorWrite`), `Fog.md`, `FogExp2.md`, `Layers.md`, `OrbitControls.md`, `EffectComposer.md`, `RenderPipeline.md` (`PostProcessing.md` deprecated), `PassNode.md`, `MRTNode.md`, `BloomNode.md`, `FXAANode.md`, `SMAANode.md`, `TRAANode.md`, `SSAAPassNode.md`, `GTAONode.md`, `RenderTarget.md`, `WorkerPool.md`, `ImageBitmapLoader.md`, `Timer.md`.
+API pages: `../threejs/references/api/WebGLRenderer.md` (`info`, `setPixelRatio`, `shadowMap`, `debug`, `powerPreference`, `precision`, `setAnimationLoop`, `setEffects`), `Renderer.md` and `WebGPURenderer.md` (options, `samples`, `setMRT`, `isOccluded`, `compileAsync`), `Info.md`, `GPUTimer.md`, `TimestampQueryPool.md`, `InspectorBase.md`, `LightShadow.md`, `DirectionalLightShadow.md`, `PointLightShadow.md`, `CSM.md`, `CSMShadowNode.md`, `TileShadowNode.md`, `ClusteredLighting.md`, `DynamicLighting.md`, `Material.md` (`alphaTest`, `alphaHash`, `alphaToCoverage`, `depthWrite`, `forceSinglePass`, `precision`, `colorWrite`), `Fog.md`, `FogExp2.md`, `Layers.md`, `OrbitControls.md`, `EffectComposer.md`, `RenderPipeline.md` (`PostProcessing.md` deprecated), `PassNode.md`, `MRTNode.md`, `BloomNode.md`, `FXAANode.md`, `SMAANode.md`, `TRAANode.md`, `SSAAPassNode.md`, `GTAONode.md`, `RenderTarget.md`, `WorkerPool.md`, `ImageBitmapLoader.md`, `Timer.md`.
 
-Examples: `webgl_performance.html`, `webgl_shadowmap_performance.html`, `webgl_worker_offscreencanvas.html` (+ `examples/jsm/offscreen/`), `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgpu_lights_clustered.html`, `webgpu_shadowmap.html`, `webgpu_shadowmap_csm.html`, `webgpu_shadowmap_vsm.html`, `webgpu_shadowmap_progressive.html`, `webgpu_occlusion.html`, `webgpu_compute_reduce.html` (timestamps).
+Examples: `webgl_performance.html`, `webgl_shadowmap_performance.html`, `webgl_worker_offscreencanvas.html` (+ `examples/jsm/offscreen/`), `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgpu_lights_clustered.html`, `webgpu_shadowmap.html`, `webgpu_shadowmap_csm.html`, `webgpu_shadowmap_vsm.html`, `webgpu_baking_shadowmap.html`, `webgpu_occlusion.html`, `webgpu_compute_reduce.html` and `webgpu_storage_buffer.html` (`GPUTimer`).
 
 Official manual: https://threejs.org/manual/en/rendering-on-demand, https://threejs.org/manual/en/offscreencanvas, https://threejs.org/manual/en/shadows, https://threejs.org/manual/en/transparency, https://threejs.org/manual/en/tips, https://threejs.org/manual/en/debugging-javascript, https://threejs.org/manual/en/webgpurenderer, https://threejs.org/docs/
 

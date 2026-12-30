@@ -30,7 +30,7 @@ renderer.render( scene, camera );
 
 ## Constructor
 
-### new CubeCamera( near : number, far : number, renderTarget : WebGLCubeRenderTarget )
+### new CubeCamera( near : number, far : number, renderTarget : WebGLCubeRenderTarget  | CubeRenderTarget )
 
 Constructs a new cube camera.
 
@@ -58,7 +58,7 @@ The current active coordinate system.
 
 Default is `null`.
 
-### .renderTarget : WebGLCubeRenderTarget
+### .renderTarget : WebGLCubeRenderTarget  | CubeRenderTarget
 
 A reference to the cube render target.
 

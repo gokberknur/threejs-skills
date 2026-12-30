@@ -16,7 +16,7 @@ Limitations:
 - Like other Screen-Space techniques SSS can only honor objects in the shadowing computation that are currently visible within the camera's view.
 
 References:
-- https://panoskarabelas.com/posts/screen_space_shadows/ (https://panoskarabelas.com/posts/screen_space_shadows/).
+- https://panoskarabelas.com/blog/posts/screen_space_shadows/ (https://panoskarabelas.com/blog/posts/screen_space_shadows/).
 - https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/ (https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/).
 
 ## Code Example

@@ -1,4 +1,4 @@
-# three.js r187 WebGPU Example Catalog (243 examples)
+# three.js r188 WebGPU Example Catalog (254 examples)
 
 ## When to read this
 
@@ -8,25 +8,25 @@ Read to find a working reference for a technique (compute, MRT, post effect, vol
 
 - Live: `https://threejs.org/examples/#<name>` (e.g. `https://threejs.org/examples/#webgpu_postprocessing_ao`).
 - Source: `examples/<name>.html` in the three.js GitHub repo (not in the npm package); addons ship in the package as `three/addons/*` (= `examples/jsm/*`).
-- List source of truth: `examples/files.json`, key `"webgpu"` (243 entries). Names below omit nothing; each is `webgpu_<name>`.
+- List source of truth: `examples/files.json`, key `"webgpu"` (254 entries). Names below omit nothing; each is `webgpu_<name>`.
 - Standard imports: `import * as THREE from 'three/webgpu'; import { ... } from 'three/tsl';` Post effects: `three/addons/tsl/display/<Name>.js`. Many examples use `renderer.inspector = new Inspector()` and `node.toInspector('label')` for debugging; ignore these when copying.
-- Note: in r187 the post-processing class is `THREE.RenderPipeline` (`PostProcessing` is the deprecated alias since r183).
+- Note: in r188 the post-processing class is `THREE.RenderPipeline` (`PostProcessing` is the deprecated alias since r183).
 
 ## Table of contents
 
-- 1. Post-processing (RenderPipeline) (49)
-- 2. Compute and GPGPU (25)
-- 3. Materials, shading and environment (34)
-- 4. Lighting and shadows (30)
-- 5. Instancing, batching and performance (9)
-- 6. Loaders, animation and assets (17)
+- 1. Post-processing (RenderPipeline) (51)
+- 2. Compute and GPGPU (32)
+- 3. Materials, shading and environment (37)
+- 4. Lighting and shadows (33)
+- 5. Instancing, batching and performance (11)
+- 6. Loaders, animation and assets (19)
 - 7. Textures and render targets (9)
-- 8. Volumes and raymarching (7)
+- 8. Volumes and raymarching (8)
 - 9. Backdrop, reflection, refraction, water, sky (12)
 - 10. Lines, points, sprites, fog (9)
-- 11. TSL showcase and procedural (18)
+- 11. TSL showcase and procedural (21)
 - 12. WebXR (4)
-- 13. Cameras, canvas, misc (7)
+- 13. Cameras, canvas, misc (8)
 - Top 25 index
 - See also
 
@@ -42,10 +42,11 @@ Node-based pipeline. Guide: `post-processing-webgpu.md`. All use `new THREE.Rend
 - `webgpu_postprocessing_anamorphic`: horizontal streak bloom with custom high-pass. API: bloom.highPassFn, rtt, Loop, setResolutionScale.
 - `webgpu_postprocessing_lensflare`: ghosts/halo derived from the bloom of emissive pixels. API: lensflare, bloom, gaussianBlur, MRT emissive.
 - ★ `webgpu_postprocessing_ao`: GTAO or SSAO switchable, applied to indirect light. API: ao, ssao, builtinAOContext, sample, traa. Why read: opaque pre-pass (packed normals + velocity), GTAO vs SSAO, builtinAOContext, TRAA.
-- `webgpu_postprocessing_ssr`: first-gen SSR with packed normals and metal/roughness attachment. API: ssr, packNormalToRGB, unpackRGBToNormal, smaa.
-- ★ `webgpu_postprocessing_ssr_denoise`: stochastic SSR + temporal reprojection + recurrent denoise + multi-bounce history. API: ssr({stochastic}), temporalReproject, recurrentDenoise, sharpen. Why read: full stochastic SSR chain: MRT packing, temporalReproject, recurrentDenoise, setHistory feedback.
-- ★ `webgpu_postprocessing_ssgi`: screen-space GI with AO/GI split composite. API: ssgi, getAONode/getGINode, traa. Why read: SSGI composite formula (ao * color + diffuse * gi) then TRAA.
-- `webgpu_postprocessing_ssgi_ballpool`: SSGI stress test with thousands of instanced balls. API: ssgi, InstancedMesh, ACES tone mapping.
+- `webgpu_postprocessing_ssr_mirror` (r188; replaces `webgpu_postprocessing_ssr`): first-gen SSR, one mirror trace per pixel plus a roughness-dependent blur, fed into the materials' lighting. API: ssr, reprojectedBeauty, getBlurredTextureNode, builtinIndirectSpecularContext, packNormalToOctahedral, smaa.
+- ★ `webgpu_postprocessing_ssr_stochastic` (r188; replaces `webgpu_postprocessing_ssr_denoise`): stochastic GGX SSR + temporal reprojection + recurrent denoise. API: ssr({stochastic}), reprojectedBeauty, getHitDistanceNode, temporalReproject, recurrentDenoise, builtinIndirectSpecularContext, traa, sharpen. Why read: full r188 SSR chain: pre-pass (octahedral normals, metalrough, velocity + velocityViewZ) -> SSR on the reprojected beauty -> denoise -> beauty pass via builtinIndirectSpecularContext.
+- `webgpu_postprocessing_ssr_animation` (r188): the stochastic SSR chain on an animated scene (rotating metallic spheres, moving emissive object). API: ssr, reprojectedBeauty, temporalReproject, recurrentDenoise, builtinIndirectSpecularContext, traa/smaa.
+- ★ `webgpu_postprocessing_ssgi`: screen-space GI fed into the materials' lighting. API: ssgi, reprojectedBeauty, rtt, builtinIndirectDiffuseContext, getAONode/getGINode, traa. Why read: r188 SSGI: trace the reprojected previous beauty, inject with builtinIndirectDiffuseContext( vec4( gi * PI, 1 - ao ) ), then TRAA.
+- `webgpu_postprocessing_ssgi_ballpool`: SSGI stress test with thousands of instanced balls. API: ssgi, temporalDenoise, builtinIndirectDiffuseContext, InstancedMesh, ACES tone mapping.
 - `webgpu_postprocessing_sss`: screen-space contact shadows from the main directional light. API: sss, traa, builtinShadowContext.
 - `webgpu_postprocessing_dof`: physical bokeh depth of field. API: dof, getViewZNode.
 - `webgpu_postprocessing_dof_basic`: cheap DOF: boxBlur mixed by view-Z distance, then manual output transform and FXAA. API: boxBlur, getViewZNode, renderOutput, fxaa.
@@ -81,7 +82,7 @@ Node-based pipeline. Guide: `post-processing-webgpu.md`. All use `new THREE.Rend
 - `webgpu_multisampled_renderbuffers`: MSAA on RenderTarget toggled via samples. API: RenderTarget.samples.
 - `webgpu_layers`: Layers filtering objects per camera. API: camera.layers, object.layers.set.
 - `webgpu_test_memory`: stress test of MRT + OutlineNode + GTAONode (resource leak test). API: mrt, outline, ao, context.
-- ★ `webgpu_vxgi`: voxel cone-traced GI and AO. API: vxgi, builtinGIContext, traa. Why read: voxel GI with vxgi() + builtinGIContext + TRAA.
+- ★ `webgpu_vxgi`: voxel cone-traced GI and AO. API: vxgi, builtinIndirectDiffuseContext, traa. Why read: voxel GI with vxgi() + builtinIndirectDiffuseContext + TRAA.
 - `webgpu_vxgi_sponza`: VXGI on Sponza with sky and first-person controls. API: vxgi, SkyMesh, FirstPersonControls.
 - `webgpu_color_grading` (r187): color grading node stack.
 
@@ -91,7 +92,7 @@ Node-based pipeline. Guide: `post-processing-webgpu.md`. All use `new THREE.Rend
 
 - `webgpu_compute_points`: minimal compute updating point positions. API: instancedArray, instanceIndex, compute().
 - ★ `webgpu_compute_particles`: GPU particles with respawn. API: instancedArray, hash, If, SpriteNodeMaterial. Why read: minimal compute() + instancedArray + SpriteNodeMaterial particle system.
-- `webgpu_compute_particles_fluid`: fluid particles using a grid, atomics and indirect draw. API: struct, atomicAdd/Load/Store, Loop, IndirectStorageBufferAttribute.
+- `webgpu_compute_particles_fluid`: fluid particles using a grid, atomics and indirect draw. API: struct, atomicAdd/Load/Exchange, Loop, IndirectStorageBufferAttribute.
 - `webgpu_compute_particles_rain`: rain with collision against a height RT rendered from a layer camera. API: compute, RenderTarget, layers, billboarding.
 - `webgpu_compute_particles_snow`: snow with collision RT, blurred background. API: compute, RenderTarget, gaussianBlur.
 - `webgpu_compute_birds`: boids flocking, positions/velocities in storage buffers. API: instancedArray, InstancedMesh, compute, varying.
@@ -103,7 +104,9 @@ Node-based pipeline. Guide: `post-processing-webgpu.md`. All use `new THREE.Rend
 - ★ `webgpu_compute_texture_pingpong`: two storage textures swapped each frame. API: storageTexture, NodeAccess, textureStore. Why read: storageTexture + textureStore with NodeAccess read/write ping-pong.
 - ★ `webgpu_compute_reduce`: parallel reduction variants. API: workgroup memory, subgroupAdd, wgsl. Why read: workgroup/subgroup parallel reduction kernels (subgroupAdd, workgroup memory).
 - `webgpu_compute_sort_bitonic`: bitonic sort step-by-step, with storage reads. API: BitonicSort (addons), StorageInstancedBufferAttribute, workgroup.
+- `webgpu_compute_prefix_sum` (r188): parallel exclusive prefix sum over a storage buffer. API: PrefixSum (addons/gpgpu).
 - `webgpu_meshlets`, `webgpu_meshlets_ibl`, `webgpu_meshlets_city`, `webgpu_meshlets_instanced`, `webgpu_meshlets_materials`, `webgpu_meshlets_meshes` (r187; replace `webgpu_compute_rasterizer(_ibl)`, removed in r187): GPU-driven meshlet rendering. API: `MeshletDrawingPipeline`, `VisibilityBufferDrawingPipeline`, `MeshletGeometryUtils`, renderer `drawingPipeline`.
+- `webgpu_meshlets_dag`, `webgpu_meshlets_impostors` (r188): meshlet DAG that selects the level of detail per region of a terrain; a forest with cluster levels of detail near the camera and baked impostors far away. API: `MeshletDrawingPipeline({ dag })`, `VisibilityBufferDrawingPipeline`, `ImpostorAtlas`.
 - `webgpu_compute_audio`: audio synthesis/processing in compute, readback to AudioContext. API: compute, getArrayBufferAsync, AudioContext.
 - `webgpu_storage_buffer`: fetching an external element from a StorageBuffer (PBO path) vs. storage node. API: storage().setPBO, workgroupBarrier.
 - ★ `webgpu_struct_drawindirect`: indirect draw args written by compute. API: struct, IndirectStorageBufferAttribute, geometry.setIndirect, atomicStore. Why read: struct() + IndirectStorageBufferAttribute + geometry.setIndirect: GPU-driven draw counts.
@@ -158,7 +161,7 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 
 ## 4. Lighting and shadows
 
-`THREE.Lighting` strategies, light types, shadow nodes, light probes.
+`THREE.Lighting` strategies, light types, shadow nodes, light probes. The single `LightProbe` examples (`webgpu_lightprobe`, `webgpu_lightprobe_cubecamera`) were removed in r188 together with the deprecation of `LightProbe`; use `LightProbeGrid`.
 
 - `webgpu_lights_physical`: physical light units (intensity in candela/lux).
 - `webgpu_lights_phong`: Phong shading with node colors and fog. API: MeshPhongNodeMaterial, lights().
@@ -172,17 +175,14 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 - `webgpu_lights_dynamic`: dynamic lights count without recompiles. API: DynamicLighting (addons/lighting).
 - ★ `webgpu_lights_clustered`: clustered forward lighting for thousands of lights. API: ClusteredLighting, renderer.lighting. Why read: renderer.lighting = new ClusteredLighting() for thousands of lights.
 - `webgpu_lights_sunlight`: physically placed sun with sky and fog. API: SunLight, SunLightNode, SkyMesh.
-- `webgpu_lightprobe`: spherical-harmonics light probe from env. API: LightProbeGenerator, LightProbeHelperGPU.
-- `webgpu_lightprobe_cubecamera`: probe baked from a cube camera. API: CubeCamera, LightProbe.
 - `webgpu_lightprobes`: probe volume (grid). API: LightProbeGrid, LightProbeGridHelper.
 - `webgpu_lightprobes_complex`: multi-room probe volume.
-- `webgpu_lightprobes_sponza`: probe volume on Sponza.
+- `webgpu_lightprobes_sponza`: probe volume on Sponza, baked with voxel ray tracing since r188. API: LightProbeGrid, LightProbeGridVoxelBaker.
 - `webgpu_shadowmap`: shadow map basics with noise-displaced geometry.
 - `webgpu_shadowmap_array`: tiled shadow map arrays for many lights. API: TileShadowNode, BatchedMesh.
 - ★ `webgpu_shadowmap_csm`: cascaded shadow maps. API: CSMShadowNode. Why read: CSMShadowNode on a DirectionalLight (cascades, maxFar, mode).
 - `webgpu_shadowmap_opacity`: opacity-aware shadows.
 - `webgpu_shadowmap_pointlight`: point light shadow.
-- `webgpu_shadowmap_progressive`: progressive lightmap accumulation baked on GPU. API: ProgressiveLightMapGPU.
 - `webgpu_shadowmap_vsm`: variance shadow maps. API: shadow.type = VSMShadowMap.
 - `webgpu_shadow_contact`: contact shadows via depth render + blur. API: RenderTarget, depthMaterial, gaussianBlur.
 - `webgpu_lensflares`: sprite-style lens flares attached to a light. API: LensflareMesh.
@@ -190,7 +190,10 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 - `webgpu_occlusion`: occlusion queries driving a custom node. API: mesh.occlusionTest, custom Node.
 - `webgpu_clipping`: clipping planes via ClippingGroup. API: ClippingGroup.
 - `webgpu_clipping_stencil`: capped clipping with stencil. API: ClippingGroup, stencilWrite.
-- `webgpu_lightmap_baking` (r187): bake GI into light maps with `LightMapper`.
+- `webgpu_baking_lightmap` (was `webgpu_lightmap_baking` in r187): progressively bake ray traced radiosity into a light-map atlas, denoise it, stitch seams and fill gutters. API: `LightMapper`, `RayTracedRadiosity`, `denoise`, `unwrapUVs`, `SeamStitchGenerator`, `GutterFillGenerator`, `material.lightMapNode`.
+- `webgpu_baking_lightprobes` (r188): bake light into a probe grid with voxel ray tracing. API: `LightProbeGrid`, `LightProbeGridVoxelBaker`.
+- `webgpu_baking_shadowmap` (was `webgpu_shadowmap_progressive` before r188): progressive lightmap accumulation baked on GPU. API: `ProgressiveLightMap` from `misc/ProgressiveLightMapGPU.js`.
+- `webgpu_baking_vertex` (r188): light baked into vertex colors with compute shaders and three-mesh-bvh. API: compute, `BVHComputeData` (`three-mesh-bvh/webgpu`).
 - `webgpu_unwrap` (r187): generate `uv1` light-map UVs.
 - `webgpu_lights_clustered_city` (r187): clustered lighting at city scale.
 
@@ -205,6 +208,8 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 - `webgpu_mesh_batch`: BatchedMesh with sorting/culling. API: BatchedMesh, perObjectFrustumCulled, sortObjects.
 - `webgpu_performance`: scene performance stress with glTF clones. API: compileAsync.
 - `webgpu_performance_renderbundle`: render bundles (record draw commands once). API: BundleGroup.
+- `webgpu_impostors` (r188): a field of 100k-triangle statues drawn as baked impostors in the distance. API: `Impostor`, `ImpostorAtlas`, `impostorBlendNode`, `LOD.transition`, lodTransition, lodDither.
+- `webgpu_lod_transition` (r188): LOD levels crossfading over a distance band with a screen-door mask. API: `LOD.transition`, `material.maskNode = lodDither()`, `Impostor`.
 
 ## 6. Loaders, animation and assets
 
@@ -226,6 +231,7 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 - `webgpu_gaussian_splat`: Gaussian splat rendering (SPLAT, SPZ). API: GaussianSplat, SPLATLoader, SPZLoader.
 - `webgpu_sculpt`: GPU sculpting + glTF export. API: Sculptor, GLTFExporter.
 - `webgpu_loader_jpegxl` (r187): HDR JPEG XL via `JXLLoader`.
+- `webgpu_loader_vdb` (r188; was `webgl_loader_vdb`): OpenVDB / NanoVDB fire volumes raymarched in TSL. API: `VDBLoader` (three-vdb-loader), RaymarchingBox, texture3D.
 
 ## 7. Textures and render targets
 
@@ -250,6 +256,7 @@ Node materials, TSL material slots (colorNode, positionNode, normalNode...), env
 - `webgpu_volume_lighting_rectarea`: volumetric lighting from RectAreaLight. API: RectAreaLightTexturesLib, Bayer.
 - `webgpu_volume_lighting_traa`: volumetric lighting resolved by TRAA. API: depthPass, mrt, traa, interleavedGradientNoise.
 - `webgpu_volume_caustics`: caustics in volume, refracted light. API: refract, VolumeNodeMaterial, ShadowNode, Bayer.
+- `webgpu_volume_aurora` (r188): emissive volume in a scene without lights, with a lake reflection. API: VolumeNodeMaterial, scatteringNode, reflector, gaussianBlur.
 
 ## 9. Backdrop, reflection, refraction, water, sky
 
@@ -300,6 +307,9 @@ Node materials that read the opaque framebuffer or reflect scene.
 - `webgpu_geometry_loft`: loft geometry with bump from noise. API: LoftGeometry, bumpMap.
 - `webgpu_modifier_curve`: bend text/geometry along a curve on GPU. API: CurveModifierGPU.
 - `webgpu_procedural_texture`: rtt-based procedural texture. API: convertToTexture, gaussianBlur.
+- `webgpu_tsl_noise_smoothing` (r188): compare noise functions under spatial blur and temporal accumulation. API: hierarchicalHashedWeyl (addons/tsl/utils), interleavedGradientNoise, hash, gaussianBlur.
+- `webgpu_tsl_test` (r188): runs the TSL unit-test cases and shows the generated WGSL / GLSL (imports `../src` and `../test`, not a usage sample).
+- `webgpu_demo_hall` (r188): large demo scene with volumetric sunlight, baked light probes, planar reflections and caustics. API: LightProbeGrid, VolumeNodeMaterial, reflector, traa, bloom, PointerLockControls.
 
 ## 12. WebXR
 
@@ -327,8 +337,8 @@ Use `renderer.xr`; fallback uses `WebGLXRFallback` where WebGPU XR is unavailabl
 1. ★ `webgpu_postprocessing_bloom_emissive`: canonical emissive-MRT selective bloom incl. mrt blend mode + RGBA8 attachment
 1. ★ `webgpu_postprocessing_bloom_selective`: per-material material.mrtNode mask, outputColorTransform=false + .renderOutput()
 1. ★ `webgpu_postprocessing_ao`: opaque pre-pass (packed normals + velocity), GTAO vs SSAO, builtinAOContext, TRAA
-1. ★ `webgpu_postprocessing_ssr_denoise`: full stochastic SSR chain: MRT packing, temporalReproject, recurrentDenoise, setHistory feedback
-1. ★ `webgpu_postprocessing_ssgi`: SSGI composite formula (ao * color + diffuse * gi) then TRAA
+1. ★ `webgpu_postprocessing_ssr_stochastic`: full r188 SSR chain: pre-pass, SSR on the reprojected beauty, temporalReproject + recurrentDenoise, builtinIndirectSpecularContext
+1. ★ `webgpu_postprocessing_ssgi`: r188 SSGI: reprojected beauty, builtinIndirectDiffuseContext( vec4( gi * PI, 1 - ao ) ), then TRAA
 1. ★ `webgpu_postprocessing_traa`: minimum TRAA setup: velocity MRT + depth + camera
 1. ★ `webgpu_postprocessing_fxaa`: color-order lesson: outputColorTransform=false, renderOutput, then FXAA (sRGB)
 1. ★ `webgpu_postprocessing_motion_blur`: velocity MRT scaled as shutter, Fn-style motionBlur()
@@ -345,7 +355,7 @@ Use `renderer.xr`; fallback uses `WebGLXRFallback` where WebGPU XR is unavailabl
 1. ★ `webgpu_shadowmap_csm`: CSMShadowNode on a DirectionalLight (cascades, maxFar, mode)
 1. ★ `webgpu_volume_lighting`: VolumeNodeMaterial.scatteringNode, spotlight shadow sampling, Bayer jitter + blur
 1. ★ `webgpu_volume_cloud`: RaymarchingBox + texture3D noise (addons/tsl/utils/Raymarching)
-1. ★ `webgpu_vxgi`: voxel GI with vxgi() + builtinGIContext + TRAA
+1. ★ `webgpu_vxgi`: voxel GI with vxgi() + builtinIndirectDiffuseContext + TRAA
 1. ★ `webgpu_oit`: oitPass(): weighted-blended order-independent transparency
 1. ★ `webgpu_lights_clustered`: renderer.lighting = new ClusteredLighting() for thousands of lights
 

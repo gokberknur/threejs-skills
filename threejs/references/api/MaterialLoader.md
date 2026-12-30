@@ -67,13 +67,13 @@ Parses the given JSON object and returns a material.
 
 The serialized material.   | **Overrides:** Loader#parse   **Returns:** The parsed material.
 
-### .setTextures( value : Object ) : MaterialLoader
+### .setTextures( value : Object.<string, Texture> ) : MaterialLoader
 
 Textures are not embedded in the material JSON so they have to be injected before the loading process starts.
 
  | **value**  |
 
-A dictionary holding textures for material properties.   | **Returns:** A reference to this material loader.
+A dictionary holding textures for material properties, keyed by texture UUID.   | **Returns:** A reference to this material loader.
 
 ## Static Methods
 

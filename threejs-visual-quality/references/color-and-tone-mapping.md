@@ -1,4 +1,4 @@
-# Color pipeline and tone mapping (three.js r187)
+# Color pipeline and tone mapping (three.js r188)
 
 ## When to read this
 Scene looks washed out, too dark, too saturated, "plastic", clips to white, or you add post-processing / LUTs / HDR output and need to know where tone mapping and sRGB conversion happen. Read before touching `toneMapping`, `colorSpace`, `OutputPass`, `renderOutput`.
@@ -160,13 +160,13 @@ composer.addPass(new OutputPass());   // tone mapping + sRGB; settings read from
 composer.addPass(new FXAAPass());     // needs sRGB input -> after OutputPass
 composer.addPass(lutPass);            // LUT after OutputPass
 ```
-Omitting `OutputPass` = dark, linear, un-tone-mapped image. Two `OutputPass`es or `GammaCorrectionShader` + OutputPass = double-gamma washed-out image.
+Omitting `OutputPass` = dark, linear, un-tone-mapped image. Two `OutputPass`es = double-gamma washed-out image (`GammaCorrectionShader` was removed in r188; `OutputPass` replaces it).
 
 WebGLRenderer built-in effect chain (new in r186, lighter than EffectComposer; OutputPass NOT needed, it warns):
 ```js
 const renderer = new THREE.WebGLRenderer({ antialias: true, outputBufferType: THREE.HalfFloatType }); // required
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.setEffects([bloomPass]);   // passes with render(renderer, writeBuffer, readBuffer, dt); first may be a RenderPass/TAARenderPass
+renderer.setEffects([bloomPass]);   // passes with render(renderer, writeBuffer, readBuffer, dt); first may be a RenderPass
 renderer.render(scene, camera);     // no composer.render()
 renderer.setEffects(null);          // disable
 ```
@@ -189,7 +189,7 @@ rp.outputNode = color.add(bloom(color, 0.6, 0.5, 0.9)); // bloom(node, strength,
 
 // B) manual: effects needing display-referred input
 rp.outputColorTransform = false;                // you now own the transform
-rp.outputNode = fxaa(renderOutput(color.add(bloom(color)))); // renderOutput(node[, toneMapping, outputColorSpace])
+rp.outputNode = fxaa(renderOutput(color.add(bloom(color)))); // renderOutput(node[, toneMapping, outputColorSpace, dithering]); dithering new in r188
 // chain form also exists: someNode.renderOutput()
 
 function loop() { rp.render(); }               // not renderer.render
@@ -223,7 +223,7 @@ Example `webgpu_postprocessing_3dlut`. Keep intensity 0.5-1.0; strong LUTs on to
 ## 9. Deprecated / removed
 - `renderer.outputEncoding`, `THREE.sRGBEncoding`, `LinearEncoding`: removed; use `outputColorSpace`, `texture.colorSpace`.
 - `renderer.physicallyCorrectLights` and `useLegacyLights`: removed; physical units always on.
-- `GammaCorrectionShader`: still shipped; superseded by `OutputPass` (tone mapping + color space). Do not combine.
+- `GammaCorrectionShader`: removed in r188; use `OutputPass` (tone mapping + color space) or `renderer.setEffects()`.
 - `ColorManagement.fromWorkingColorSpace/toWorkingColorSpace` -> `workingToColorSpace/colorSpaceToWorking`.
 - `PostProcessing` (WebGPU) -> `RenderPipeline` (r183). `Clock` -> `Timer` (r183).
 - `PCFSoftShadowMap`: removed, falls back to `PCFShadowMap` with a warning.
@@ -232,19 +232,19 @@ Example `webgpu_postprocessing_3dlut`. Keep intensity 0.5-1.0; strong LUTs on to
 | Symptom | Cause | Fix |
 |---|---|---|
 | Everything dark, high contrast, colors too saturated | Output stage missing (composer without `OutputPass`, or ShaderMaterial without `colorspace_fragment`) | Add `OutputPass` / include chunk |
-| Everything pale, low contrast | sRGB applied twice (OutputPass + GammaCorrectionShader, or `renderOutput` + default transform) | Remove one; set `rp.outputColorTransform = false` when using `renderOutput` manually |
+| Everything pale, low contrast | sRGB applied twice (two `OutputPass`es, or `renderOutput` + default transform) | Remove one; set `rp.outputColorTransform = false` when using `renderOutput` manually |
 | One object washed out / too bright | albedo texture missing `SRGBColorSpace` (sRGB values read as linear, encoded again on output) | set `colorSpace` before first render |
 | One object too bright/pale | normal/roughness map tagged sRGB, or albedo double-decoded | `NoColorSpace` for data maps |
 | Hex color looks different from CSS | Passed through `setRGB` without space, or `ColorManagement.enabled=false` | `new Color(hex)` / `setRGB(...,SRGBColorSpace)` |
 | Highlights clip to flat white | no tone mapping, lights too strong | `NeutralToneMapping`/`AgX` + lower exposure |
-| Banding in dark gradients / bloom stepping | 8-bit buffer | `outputBufferType: HalfFloatType` (WebGL) |
+| Banding in dark gradients / bloom stepping | 8-bit buffer | `outputBufferType: HalfFloatType` (WebGL); WebGPU r188: `renderer.dithering = true` (default `false`) dithers the final output |
 | Fog/background color off | `scene.background` set from texture without `SRGBColorSpace` | tag the texture |
 | Matches in editor, not in three | file not glTF 2.0, or viewer used a different tone map | test in glTF viewer, match `toneMapping` |
 
 Diagnostics: set `renderer.toneMapping = NoToneMapping` to isolate tone mapping; swap the albedo into `MeshBasicMaterial({ map, toneMapped:false })` - it must look identical to the source image (if not, the texture is mis-tagged).
 
 ## See also
-- `../threejs/references/api/ColorManagement` (see `module-ColorSpaces.md`, `Color.md`), `WebGLRenderer.md`, `Renderer.md`, `WebGPURenderer.md`, `RenderPipeline.md`, `RenderOutputNode.md`, `ToneMappingNode.md`, `ColorSpaceNode.md`, `OutputPass.md`, `EffectComposer.md`, `LUTPass.md`, `LUTCubeLoader.md`, `LUT3dlLoader.md`, `LUTImageLoader.md`, `Lut3DNode.md`, `Texture.md`, `Material.md` (toneMapped), `module-GammaCorrectionShader.md`, `module-ColorSpaces.md`
+- `../threejs/references/api/ColorManagement` (see `module-ColorSpaces.md`, `Color.md`), `WebGLRenderer.md`, `Renderer.md`, `WebGPURenderer.md`, `RenderPipeline.md`, `RenderOutputNode.md`, `ToneMappingNode.md`, `ColorSpaceNode.md`, `OutputPass.md`, `EffectComposer.md`, `LUTPass.md`, `LUTCubeLoader.md`, `LUT3dlLoader.md`, `LUTImageLoader.md`, `Lut3DNode.md`, `Texture.md`, `Material.md` (toneMapped), `module-ColorSpaces.md`
   (path form: `../threejs/references/api/<Name>.md`)
 - Examples: `webgl_tonemapping`, `webgpu_tonemapping`, `webgl_test_wide_gamut`, `webgpu_hdr`, `webgl_postprocessing_3dlut`, `webgpu_postprocessing_3dlut`, `webgpu_postprocessing_fxaa`, `webgl_loader_gltf`
 - Manual: https://threejs.org/manual/en/color-management , https://threejs.org/manual/en/webgpu-postprocessing , https://threejs.org/manual/en/how-to-use-post-processing

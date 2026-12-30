@@ -39,7 +39,7 @@ Percent of the spotlight cone that is attenuated due to penumbra. Value range is
 Default is `0`.  |
  | **decay**  |
 
-The amount the light dims along the distance of the light.
+The exponent of the light's distance falloff.
 
 Default is `2`.  |
 

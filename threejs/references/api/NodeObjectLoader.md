@@ -37,7 +37,7 @@ Parses the node objects from the given JSON.
 The JSON definition  |
  | **onLoad**  |
 
-The onLoad callback function.   | **Overrides:** ObjectLoader#parse   **Returns:** . The parsed 3D object.
+Executed when all resources (e.g. textures) have been fully loaded.   | **Overrides:** ObjectLoader#parse   **Returns:** The parsed 3D object.
 
 ### .parseAsync( json : Object ) : Promise.<Object3D> (async)
 
@@ -56,7 +56,7 @@ Parses the node objects from the given JSON and textures.
 The JSON definition  |
  | **textures**  |
 
-The texture library.   | **Returns:** . The parsed materials.
+The texture library.   | **Returns:** The parsed materials.
 
 ### .parseNodes( json : Array.<Object>, textures : Object.<string, Texture> ) : Object.<string, Node>
 
@@ -67,7 +67,7 @@ Parses the node objects from the given JSON and textures.
 The JSON definition  |
  | **textures**  |
 
-The texture library.   | **Returns:** . The parsed nodes.
+The texture library.   | **Returns:** The parsed nodes.
 
 ### .setNodeMaterials( value : Object.<string, NodeMaterial.constructor> ) : NodeObjectLoader
 

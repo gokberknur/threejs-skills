@@ -24,7 +24,7 @@ Constructs a new perspective camera.
 
  | **fov**  |
 
-The vertical field of view.
+The vertical field of view, in degrees.
 
 Default is `50`.  |
  | **aspect**  |
@@ -119,7 +119,7 @@ Returns the current vertical field of view angle in degrees considering Perspect
 
 ### .getFilmHeight() : number
 
-Returns the height of the image on the film. If PerspectiveCamera#aspect is greater than or equal to one (landscape format), the result equals PerspectiveCamera#filmGauge.   **Returns:** The film width.
+Returns the height of the image on the film. If PerspectiveCamera#aspect is less than or equal to one (portrait format), the result equals PerspectiveCamera#filmGauge.   **Returns:** The film height.
 
 ### .getFilmWidth() : number
 

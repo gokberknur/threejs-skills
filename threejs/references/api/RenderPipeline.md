@@ -26,7 +26,9 @@ Constructs a new render pipeline management module.
 A reference to the renderer.  |
  | **outputNode**  |
 
-An optional output node.  |
+An optional output node.
+
+Default is `vec4(0,0,1,1)`.  |
 
 ## Properties
 
@@ -36,9 +38,11 @@ This flag can be used for type testing.
 
 Default is `true`.
 
-### .needsUpdate : Node.<vec4>
+### .needsUpdate : boolean
 
-Must be set to `true` when the output node changes.
+Must be set to `true` when the output node or RenderPipeline#outputColorTransform changes.
+
+Default is `true`.
 
 ### .outputColorTransform : boolean
 
@@ -52,6 +56,8 @@ When set to `false`, the app must control the output transformation with `Render
 const outputPass = renderOutput( scenePass );
 
 ```
+
+Default is `true`.
 
 ### .outputNode : Node.<vec4>
 

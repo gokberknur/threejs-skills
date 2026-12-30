@@ -10,7 +10,7 @@ Node material version of MeshPhongMaterial.
 
 ### new MeshPhongNodeMaterial( parameters : Object )
 
-Constructs a new mesh lambert node material.
+Constructs a new mesh phong node material.
 
  | **parameters**  |
 

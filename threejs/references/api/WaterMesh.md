@@ -40,6 +40,8 @@ The configuration options.  |
 
 The alpha value.
 
+If `material.transparent` is not set to `true` (automatically enabled when constructed with `alpha < 1`), the water will remain fully opaque.
+
 Default is `1`.
 
 ### .distortionScale : UniformNode.<float>
@@ -142,6 +144,18 @@ Default is `0x7F7F7F`.  |
 The distortion scale.
 
 Default is `20`.  |
+ | **side**
+ FrontSide  | BackSide  | DoubleSide  |
+
+The water material's `side` property.
+
+Default is `FrontSide`.  |
+ | **fog**
+ boolean  |
+
+Whether the water should be affected by fog or not.
+
+Default is `false`.  |
 
 ## Source
 

@@ -2,13 +2,10 @@ BitonicSort - Three.js Docs
 
 # BitonicSort
 
-### new BitonicSort( renderer : Renderer, dataBuffer : StorageBufferNode, options : Object )
+### new BitonicSort( dataBuffer : StorageBufferNode, options : Object )
 
-Constructs a new light probe helper.
+Constructs a Bitonic Sort helper class.
 
- | **renderer**  |
-
-The current scene's renderer.  |
  | **dataBuffer**  |
 
 The data buffer to sort.  |
@@ -16,7 +13,13 @@ The data buffer to sort.  |
 
 Options that modify the bitonic sort.
 
-Default is `{}`.  |
+Default is `{}`.
+
+ | **workgroupSize**  |
+
+The workgroup size of the compute shaders executed during the sort.
+
+Default is `64`.   | |
 
 ## Source
 

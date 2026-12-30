@@ -39,6 +39,10 @@ This flag can be used for type testing.
 
 Default is `true`.
 
+### .updateMatrix : boolean (readonly)
+
+Returns `false` because cube textures are sampled using 3D direction vectors.   **Overrides:** TextureNode#updateMatrix
+
 ## Methods
 
 ### .generateUV( builder : NodeBuilder, cubeUV : Node ) : string
@@ -63,14 +67,6 @@ Overwrites the default implementation to return the appropriate cube texture typ
  | **builder**  |
 
 The current node builder.   | **Overrides:** TextureNode#getInputType   **Returns:** The input type.
-
-### .setUpdateMatrix( value : boolean )
-
-Overwritten with an empty implementation since the `updateMatrix` flag is ignored for cube textures. The uv transformation matrix is not applied to cube textures.
-
- | **value**  |
-
-The update toggle.   | **Overrides:** TextureNode#setUpdateMatrix
 
 ### .setupUV( builder : NodeBuilder, uvNode : Node ) : Node
 

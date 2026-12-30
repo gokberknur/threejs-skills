@@ -251,10 +251,10 @@ This method allows to define the pass's scissor rectangle. By default, the sciss
 
  | **x**  |
 
-The horizontal coordinate for the lower left corner of the box in logical pixel unit. Instead of passing four arguments, the method also works with a single four-dimensional vector.  |
+The horizontal coordinate for the upper left corner of the box in logical pixel unit. Instead of passing four arguments, the method also works with a single four-dimensional vector.  |
  | **y**  |
 
-The vertical coordinate for the lower left corner of the box in logical pixel unit.  |
+The vertical coordinate for the upper left corner of the box in logical pixel unit.  |
  | **width**  |
 
 The width of the scissor box in logical pixel unit.  |
@@ -264,7 +264,7 @@ The height of the scissor box in logical pixel unit.  |
 
 ### .setSize( width : number, height : number )
 
-Sets the size of the pass's render target. Honors the pixel ratio.
+Sets the size of the pass's render target in physical pixels. The size is multiplied by the resolution scale.
 
  | **width**  |
 
@@ -279,10 +279,10 @@ This method allows to define the pass's viewport. By default, the viewport is ke
 
  | **x**  |
 
-The horizontal coordinate for the lower left corner of the viewport origin in logical pixel unit.  |
+The horizontal coordinate for the upper left corner of the viewport origin in logical pixel unit.  |
  | **y**  |
 
-The vertical coordinate for the lower left corner of the viewport origin in logical pixel unit.  |
+The vertical coordinate for the upper left corner of the viewport origin in logical pixel unit.  |
  | **width**  |
 
 The width of the viewport in logical pixel unit.  |

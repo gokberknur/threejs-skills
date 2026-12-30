@@ -39,6 +39,10 @@ In TSL, `texture( map, uv? )` samples a 2D texture with automatic filtering, mip
 - **value**: `Texture | Node` - The texture instance or node.
 :::
 
+::: api textureMatrix( value ) : mat3 - Returns a uniform with the UV transformation matrix of the texture (`offset`, `repeat`, `rotation` and `center`). If a texture node is given, the matrix follows the node's current texture.
+- **value**: `Texture | TextureNode` - The texture or texture node that provides the matrix.
+:::
+
 ### Methods
 
 ::: api .uv( uvNode ) : Node - Returns a sample of the texture using new UV coordinates.
@@ -85,3 +89,28 @@ model.material.colorNode = mapNode.rgb;
 ```
 
 > IA: Avoid using `textureNode.uv( uv() )` to sample a texture with different coordinates; use `textureNode.sample( uv() )` instead. Calling `.uv()` mutates the texture node's UV property, whereas `.sample( customUV )` performs a dedicated sample operation at the given coordinates.
+
+### UV Transformation
+
+The UV transformation of the texture (`offset`, `repeat`, `rotation` and `center`) is applied only when the texture is sampled with its default UVs, e.g. `texture( map )`. Custom UVs are used as they are; use `textureMatrix()` to apply the transformation to them:
+
+```js
+import { texture, textureMatrix, uv, vec3 } from 'three/tsl';
+
+const customUV = uv().mul( 2 );
+
+// apply map.offset, map.repeat, map.rotation and map.center to the custom UVs
+const transformedUV = textureMatrix( map ).mul( vec3( customUV, 1 ) ).xy;
+
+const color = texture( map, transformedUV );
+```
+
+Texture methods such as `.sample()`, `.level()`, `.load()` or `.size()` can also be called on nodes that resolve to a texture during the build, e.g. the return of a TSL function:
+
+```js
+const getDetailMap = Fn( ( [ scale ] ) => texture( detailMap, uv().mul( scale ) ) );
+
+const detail = getDetailMap( 4 );
+
+const color = detail.level( 2 ).add( detail.sample( uv().mul( 8 ) ) );
+```

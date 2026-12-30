@@ -24,7 +24,9 @@ The clip's duration in seconds. If a negative value is passed, the duration will
 Default is `-1`.  |
  | **tracks**  |
 
-An array of keyframe tracks.  |
+An array of keyframe tracks.
+
+Default is `[]`.  |
  | **blendMode**  |
 
 Defines how the animation is blended/combined when two or more animations are simultaneously played.

@@ -108,7 +108,7 @@ The root object to uncache.  |
 
 Advances the global mixer time and updates the animation.
 
-This is usually done in the render loop by passing the delta time from Clock or Timer.
+This is usually done in the render loop by passing the delta time from Timer.
 
  | **deltaTime**  |
 

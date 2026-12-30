@@ -1,6 +1,6 @@
-# WebGPURenderer (three.js r187)
+# WebGPURenderer (three.js r188)
 
-When to read this: setting up, configuring, debugging or profiling `THREE.WebGPURenderer` (imports, constructor options, async init, WebGL2 fallback, render targets, readback, timestamps, Inspector, clipping, OIT, XR, workers). For compute-shader/GPGPU work read `compute.md`; for TSL syntax read `tsl-reference.md`. All facts below were checked against r186 source (`src/renderers/common/Renderer.js`, `src/renderers/webgpu/*`, `src/renderers/webgl-fallback/*`) and the local docs; where docs and source disagree, source wins and it is flagged.
+When to read this: setting up, configuring, debugging or profiling `THREE.WebGPURenderer` (imports, constructor options, async init, WebGL2 fallback, render targets, readback, timestamps, Inspector, clipping, OIT, XR, workers). For compute-shader/GPGPU work read `compute.md`; for TSL syntax read `tsl-reference.md`. All facts below were checked against r186 source (`src/renderers/common/Renderer.js`, `src/renderers/webgpu/*`, `src/renderers/webgl-fallback/*`) and the local docs, the r188 changes (`GPUTimer`, `dithering`, `frameAutoUpdate`, `compileAsync` progress, build layout) against r188 source; where docs and source disagree, source wins and it is flagged.
 
 ## Contents
 1. Imports and bundles
@@ -34,7 +34,7 @@ import { Inspector } from 'three/addons/inspector/Inspector.js';
 ```
 
 - `package.json` exports: `"."` -> `three.module.js` (WebGLRenderer), `"./webgpu"` -> `three.webgpu.js`, `"./tsl"` -> `three.tsl.js`, `"./addons/*"` -> `examples/jsm/*`.
-- `three.tsl.js` itself does `import { TSL } from 'three/webgpu'`, so TSL always binds to the webgpu bundle instance. Importing node classes from plain `'three'` gives you a different module graph (only `three.core.js` is shared). Rule: in a WebGPU app, import `THREE` from `'three/webgpu'` only. Never `import * as THREE from 'three'` next to it, and never `WebGLRenderer` from `'three'` in the same scene graph.
+- Since r188 `three.tsl.js` only re-exports the TSL functions from `build/three.nodes.js` (new in r188; `build/three.webgpu.nodes.js` was removed), and `three.webgpu.js` imports the same file, so TSL always binds to the node classes of the webgpu bundle. Importing node classes from plain `'three'` gives you a different module graph (only `three.core.js` is shared). Rule: in a WebGPU app, import `THREE` from `'three/webgpu'` only. Never `import * as THREE from 'three'` next to it, and never `WebGLRenderer` from `'three'` in the same scene graph.
 - Import map used by every official WebGPU example (maps bare `three` to the webgpu build so addons that `import ... from 'three'` resolve to the same instance):
 
 ```html
@@ -62,7 +62,7 @@ import { Inspector } from 'three/addons/inspector/Inspector.js';
 | `stencil` | `false` | both | Default framebuffer stencil buffer. |
 | `logarithmicDepthBuffer` | `false` | both | Read in `NodeMaterial` and shadow nodes; readonly after construction. |
 | `reversedDepthBuffer` | `false` | both | Reversed-Z. Readonly after construction. |
-| `outputBufferType` | `HalfFloatType` | both | Type of internal output buffers (frame buffer target). `UnsignedByteType` saves memory/bandwidth, lowers quality. **Renamed from `colorBufferType`** (`getColorBufferType()` deprecated r182, use `getOutputBufferType()`); the old option name is not read by r187. |
+| `outputBufferType` | `HalfFloatType` | both | Type of internal output buffers (frame buffer target). `UnsignedByteType` saves memory/bandwidth, lowers quality. **Renamed from `colorBufferType`** (`getColorBufferType()` deprecated r182, use `getOutputBufferType()`); the old option name is not read by r188. |
 | `outputType` | `undefined` | WebGPU | Canvas texture type. `HalfFloatType` sets `toneMapping.mode = 'extended'` on the canvas context (HDR output). Other formats than the device preferred one cost extra conversion. |
 | `forceWebGL` | `false` | both | Skip WebGPU, use the WebGL2 backend. |
 | `canvas` | auto-created | both | Existing `HTMLCanvasElement` or `OffscreenCanvas` (`Backend.getDomElement`). |
@@ -70,11 +70,10 @@ import { Inspector } from 'three/addons/inspector/Inspector.js';
 | `device` | `undefined` | WebGPU | Existing `GPUDevice`; renderer then does not create (or destroy) one. |
 | `powerPreference` | `undefined` | WebGPU | Passed to `navigator.gpu.requestAdapter`. |
 | `requiredLimits` | `{}` | WebGPU | Passed to `adapter.requestDevice`; request fails if adapter cannot provide them. Example: `{ maxStorageBuffersInVertexStage: 3 }` (birds), `2` (water), `1` (cloth/points/fluid) when a vertex shader reads storage buffers. |
-| `trackTimestamp` | `false` | both | Enables GPU timestamp queries. WebGPU: only effective if the device has `timestamp-query`. WebGL: `EXT_disjoint_timer_query_webgl2`. |
 | `multiview` | `false` | both | WebXR multiview if supported. Not supported for WebGPU XR (renderer warns and disables it). |
 | `getFallback` | set by WebGPURenderer | internal | Callback providing the WebGL backend when WebGPU init fails. Do not set. |
 
-**Not options** (do not exist in r187): `requiredFeatures` (the WebGPU backend requests every feature the adapter exposes, filtered through `GPUFeatureName`), `colorBufferType` (see above), `premultipliedAlpha`, `preserveDrawingBuffer`.
+**Not options** (do not exist in r188): `requiredFeatures` (the WebGPU backend requests every feature the adapter exposes, filtered through `GPUFeatureName`), `colorBufferType` (see above), `premultipliedAlpha`, `preserveDrawingBuffer`, `trackTimestamp` (removed in r188: the backend only warns `"trackTimestamp" has been removed. Use "GPUTimer" instead.`, see section 12).
 
 Adapter request uses `featureLevel: 'compatibility'` and `xrCompatible: renderer.xr.enabled`; the device may therefore be in compatibility mode (`renderer.backend.compatibilityMode === true`, set after init when the device lacks `core-features-and-limits`). In compat mode MSAA is forced to 0 and depth-texture comparison paths differ.
 
@@ -82,8 +81,7 @@ Adapter request uses `featureLevel: 'compatibility'` and `xrCompatible: renderer
 const renderer = new THREE.WebGPURenderer( {
   antialias: true,
   powerPreference: 'high-performance',
-  requiredLimits: { maxStorageBuffersInVertexStage: 2 },
-  trackTimestamp: true
+  requiredLimits: { maxStorageBuffersInVertexStage: 2 }
 } );
 ```
 
@@ -100,21 +98,24 @@ await renderer.init();              // idempotent: returns the same promise on r
 renderer.setAnimationLoop( ( t ) => renderer.render( scene, camera ) );
 ```
 
-Rules in r187 (source behavior, stricter than the manual):
+Rules in r188 (source behavior, stricter than the manual):
 
 | call | before `init()` finished |
 |---|---|
 | `renderer.setAnimationLoop( cb )` | async; awaits `init()` itself, so using it alone is enough |
 | `renderer.render()` | **throws** `"called before the backend is initialized"` |
 | `renderer.compute()` | `warn` then delegates to `computeAsync()` (returns a Promise); ordering vs later sync calls is not guaranteed |
-| `renderer.computeAsync()`, `compileAsync()`, `compileComputeAsync()`, `clearAsync()`, `resolveTimestampsAsync()`, `getArrayBufferAsync()` path | await init internally |
+| `renderer.computeAsync()`, `compileAsync()`, `compileComputeAsync()`, `clearAsync()`, `getArrayBufferAsync()` path | await init internally |
 | `hasFeature()`, `hasCompatibility()`, `initTexture()`, `initRenderTarget()` | **throw** (the JSDoc says "returns false" - source throws) |
+| `renderer.updateFrame()`, `GPUTimer.begin()` (both r188) | **throw** |
 | `renderer.backend.device`, `renderer.backend.isWebGPUBackend` | `device` is `null`; `backend` object may still be replaced by the fallback during init |
 | `renderer.initialized` / `hasInitialized()` | boolean getter/method |
 
-Deprecated async variants (r181, still present, warn once): `renderAsync()`, `hasFeatureAsync()`, `initTextureAsync()`. `renderer.waitForGPU()` is removed (logs an error, see three.js issue 32012). `QuadMesh.renderAsync` and `RenderPipeline.renderAsync` are also deprecated; use `.render()` after `await renderer.init()`.
+Deprecated async variants (r181, still present, warn once): `renderAsync()`, `hasFeatureAsync()`, `initTextureAsync()`. `renderer.waitForGPU()` is removed (logs an error, see three.js issue 32012). `renderer.resolveTimestampsAsync()` was removed in r188 (the stub warns once and resolves `null`); use `GPUTimer` (section 12). `QuadMesh.renderAsync` and `RenderPipeline.renderAsync` are also deprecated; use `.render()` after `await renderer.init()`.
 
 `setAnimationLoop( cb )` callback signature `( time: DOMHighResTimeStamp, frame?: XRFrame )`. Pass `null` to stop. The loop also drives XR frames. `getAnimationLoop()` returns the callback. If you use your own `requestAnimationFrame` loop, `await renderer.init()` first and set `renderer.info.autoReset = false` if you call `renderer.info.reset()` yourself once per frame.
+
+Since r188 `renderer.frameAutoUpdate = false` (default `true`) stops the internal loop from starting a new frame. You then call `renderer.updateFrame( deltaTime? )` (seconds) once per frame yourself: it resets `info` (if `autoReset`), advances the node frame, reads back `GPUTimer` queries and drives the Inspector. Use it for offline rendering or several subframes per animation frame.
 
 `render( scene, camera )` inside a custom loop, with RenderPipeline (post-processing) use `renderPipeline.render()` instead of `renderer.render()`.
 
@@ -131,7 +132,7 @@ import WebGPU from 'three/addons/capabilities/WebGPU.js';   // pre-flight, befor
 if ( WebGPU.isAvailable() === false ) document.body.appendChild( WebGPU.getErrorMessage() );
 ```
 
-- `WebGPU.isAvailable()` is `navigator.gpu !== undefined` and, in a window, `Boolean( await navigator.gpu.requestAdapter() )` evaluated with **top-level await** at module load. Your bundler/target must allow TLA. Skip it if you rely on automatic fallback (it would wrongly block users who could run the WebGL2 backend).
+- `WebGPU.isAvailable()` is `navigator.gpu !== undefined` and, in a window, `Boolean( await navigator.gpu.requestAdapter() )` evaluated with **top-level await** at module load. Your bundler/target must allow TLA. `WebGPU.isCompatibilityAvailable()` (r188, same top-level await) is also `true` when only a `requestAdapter( { featureLevel: 'compatibility' } )` adapter exists, which is the adapter level the renderer itself requests (section 2). Skip both if you rely on automatic fallback (it would wrongly block users who could run the WebGL2 backend).
 - `WebGL.isWebGL2Available()` / `WebGL.getWebGL2ErrorMessage()` (`three/addons/capabilities/WebGL.js`) are the WebGL2 counterparts.
 - Per-backend capability: `renderer.backend.isWebGPUBackend`, `renderer.backend.compatibilityMode` (WebGPU only), `renderer.hasFeature( name )`, `renderer.hasCompatibility( THREE.Compatibility.TEXTURE_COMPARE )` (`'depthTextureCompare'`).
 - Fallback ignores WebGPU-only options (`requiredLimits`, `device`, `powerPreference`).
@@ -173,7 +174,7 @@ renderer.setViewport( x, y, w, h, minDepth = 0, maxDepth = 1 );   // minDepth/ma
 renderer.setScissor( x, y, w, h ); renderer.setScissorTest( true );
 ```
 
-`renderer.domElement` is a getter of the backend canvas (auto-created unless `canvas` passed). Setting `data-engine="three.js r187 webgpu"` is skipped for OffscreenCanvas.
+`renderer.domElement` is a getter of the backend canvas (auto-created unless `canvas` passed). Setting `data-engine="three.js r188 webgpu"` is skipped for OffscreenCanvas.
 
 Multiple canvases with one renderer (one GPU device) use `CanvasTarget`:
 
@@ -198,8 +199,9 @@ renderer.toneMappingExposure = 1.0;
 ```
 
 - Tone mapping and output color space are applied **only when the target is the screen**: `currentToneMapping`/`currentColorSpace` return `NoToneMapping` / working color space when a custom render target is bound. Rendering to a `RenderTarget` yields linear HDR (working color space) values; convert when you display them with `texture()` through a material that is itself drawn to screen.
-- If tone mapping != none or `outputColorSpace` != working color space, the renderer allocates an internal frame-buffer `RenderTarget` (type `outputBufferType`, `samples: renderer.samples`), renders into it, then draws a fullscreen output pass to the canvas (`needsFrameBufferTarget`). MSAA therefore resolves in that internal target.
+- If tone mapping != none, `outputColorSpace` != working color space or `renderer.dithering` is `true`, the renderer allocates an internal frame-buffer `RenderTarget` (type `outputBufferType`, `samples: renderer.samples`), renders into it, then draws a fullscreen output pass to the canvas (`needsFrameBufferTarget`). MSAA therefore resolves in that internal target.
 - With `RenderPipeline`, the output transform runs at the end of the pipeline; set `renderPipeline.outputColorTransform = false` and use `renderOutput( node )` for effects that need pre-transform input (e.g. FXAA wants sRGB). `DirectRenderPipeline` applies the transform inside material shaders (no intermediate buffer, changes blending, not compatible with materials that sample the framebuffer such as transmission).
+- `renderer.dithering = true` (r188, default `false`) adds +-0.5/255 noise in the output pass to hide banding in gradients. `RenderPipeline` picks the flag up in its own output transform; with `outputColorTransform = false` pass it as the 4th argument of `renderOutput( node, toneMapping, outputColorSpace, dithering )` or call `dither( color )` from `three/tsl` yourself.
 - MSAA: only via `antialias: true` / `samples: n` on the renderer. `WebGPUUtils.getSampleCount` maps any count >= 4 to 4 and everything else to 1, so effective WebGPU MSAA is 1x or 4x. There is no FXAA/SMAA toggle on the renderer; use post-processing nodes. `renderer.samples` (getter) is the configured count; `renderer.currentSamples` is the effective one (0 when drawing the output fullscreen pass, `renderTarget.samples` while a custom target is bound).
 - `alpha: true` canvas is premultiplied. `renderer.setClearColor( 0x000000, 0 )` for transparent canvas.
 - `logarithmicDepthBuffer` is implemented in `NodeMaterial` (fragment depth) and shadow nodes; it costs early-z. `reversedDepthBuffer` flips depth func and clear value.
@@ -258,7 +260,7 @@ rt.textures[ 0 ].name = 'output';   // names show in Inspector/debuggers
 rt.setSize( w, h );                 // also rt.setSize( w, h, depth ) for 3D/array
 ```
 
-Full `RenderTarget~Options` list in r187: `generateMipmaps, magFilter, minFilter, format, type, internalFormat, wrapS, wrapT, anisotropy, colorSpace, depthBuffer, stencilBuffer, resolveColorBuffer, resolveDepthBuffer, resolveStencilBuffer, storeMultisampledColorBuffer, storeMultisampledDepthBuffer, storeMultisampledStencilBuffer, depthTexture, samples, count, depth, multiview, useArrayDepthTexture, mipmapsAutoUpdate` (`mipmapsAutoUpdate` new in r187). Since r187 `count: 0` makes a depth-only render target (WebGPURenderer).
+Full `RenderTarget~Options` list in r188: `generateMipmaps, magFilter, minFilter, format, type, internalFormat, wrapS, wrapT, anisotropy, colorSpace, depthBuffer, stencilBuffer, resolveColorBuffer, resolveDepthBuffer, resolveStencilBuffer, storeMultisampledColorBuffer, storeMultisampledDepthBuffer, storeMultisampledStencilBuffer, depthTexture, samples, count, depth, multiview, useArrayDepthTexture, mipmapsAutoUpdate` (`mipmapsAutoUpdate` new in r187). Since r187 `count: 0` makes a depth-only render target (WebGPURenderer).
 
 Usage:
 ```js
@@ -269,7 +271,7 @@ renderer.setMRT( null ); renderer.setRenderTarget( null );
 renderer.getRenderTarget(); renderer.getActiveCubeFace(); renderer.getActiveMipmapLevel();
 ```
 - `count` defines color attachments; the same material output is written to all attachments unless an `MRTNode` maps names to nodes. Attachments share type/format.
-- Cube: `new THREE.CubeRenderTarget( size, options )` (`.texture` is a `DataArrayTexture`, `.clear( renderer, c, d, s )`), render with `CubeCamera` or `setRenderTarget( rt, faceIndex )`.
+- Cube: `new THREE.CubeRenderTarget( size, options )` (`.texture` is a `CubeTexture`, `.clear( renderer, c, d, s )`), render with `CubeCamera` or `setRenderTarget( rt, faceIndex )`.
 - 3D: `new THREE.RenderTarget3D( w, h, depth, options )`; array targets: `RenderTarget` with `depth` > 1 (layer chosen by `activeCubeFace` argument or `faceIndex` in readback).
 - Mipmaps: `generateMipmaps: true` + `minFilter: LinearMipmapLinearFilter`; render a given level with `setRenderTarget( rt, 0, level )`. Note storage textures auto-generate mips after compute writes (`mipmapsAutoUpdate`).
 - Sampling: `texture( rt.texture )` in TSL (use `rt.textures[ i ]` for MRT). RTT helper: `rtt( node, w, h )` (see `tsl-guide/58-rtt.md`); full-screen draws: `new THREE.QuadMesh( nodeMaterial ).render( renderer )`.
@@ -287,7 +289,7 @@ const pixels = await renderer.readRenderTargetPixelsAsync( rt, x, y, w, h, textu
 const buf = await renderer.getArrayBufferAsync( storageAttribute, target?: ReadbackBuffer|ArrayBuffer, offset = 0, count = -1 );
 ```
 - `readRenderTargetPixelsAsync`: `textureIndex` selects an MRT attachment, `faceIndex` the cube face / 3D slice / array layer. The returned TypedArray class is derived from the texture's GPU format (`_getTypedArrayType`: Uint8Array for 8-bit unorm, Float32Array for 32-bit float, etc.); for HalfFloat targets verify what you get before interpreting values. Stalls the pipeline; avoid per frame, size small (example reads 512x512, webgpu_multiple_rendertargets_readback.html).
-- `getArrayBufferAsync`: `offset` and `count` must be multiples of 4 (throws otherwise). Passing a `ReadbackBuffer` (`new THREE.ReadbackBuffer( maxByteLength )`, number) as `target` lets you reuse the staging buffer: the promise resolves with the ReadbackBuffer and data is in `rb.buffer`; call `.release()` to unmap (sets `rb.buffer = null`; must happen before the next use of the same ReadbackBuffer or it throws) and `.dispose()` to free it. A plain `ArrayBuffer` target receives a copy. The renderer tallies it under `renderer.info.memory.readbackBuffers`. (r187 `webgpu_compute_reduce.html` follows this pattern: `new THREE.ReadbackBuffer( size )`, then `getArrayBufferAsync( attr, readbackBuffer, 0, size )`.)
+- `getArrayBufferAsync`: `offset` and `count` must be multiples of 4 (throws otherwise). Passing a `ReadbackBuffer` (`new THREE.ReadbackBuffer( maxByteLength )`, number) as `target` lets you reuse the staging buffer: the promise resolves with the ReadbackBuffer and data is in `rb.buffer`; call `.release()` to unmap (sets `rb.buffer = null`; must happen before the next use of the same ReadbackBuffer or it throws) and `.dispose()` to free it. A plain `ArrayBuffer` target receives a copy. The renderer tallies it under `renderer.info.memory.readbackBuffers`. (r188 `webgpu_compute_reduce.html` follows this pattern: `new THREE.ReadbackBuffer( size )`, then `getArrayBufferAsync( attr, readbackBuffer, 0, size )`.)
 - `copyFramebufferToTexture` needs a `FramebufferTexture` whose `image.width/height` define the copy size; used by refraction/backdrop-style effects. When tone mapping forces the internal frame buffer target, the copy comes from that target (linear working space).
 - Framebuffer feedback nodes: `viewportSharedTexture()`, `viewportTexture()` (see `tsl-reference.md`).
 
@@ -295,33 +297,38 @@ const buf = await renderer.getArrayBufferAsync( storageAttribute, target?: Readb
 
 ```js
 renderer.compute( node | [ nodeA, nodeB ] );                 // sync; throws if first element is not a ComputeNode
-// r187: the sized forms below only work for computeKernel() nodes; they throw for compute( count ) nodes
+// since r187: the sized forms below only work for computeKernel() nodes; they throw for compute( count ) nodes
 renderer.compute( node, 4096 );                              // number = invocations; workgroups = ceil( n / prod( workgroupSize ) )
 renderer.compute( node, [ 8, 8, 1 ] );                       // array = WORKGROUP counts (x,y,z), not invocations
 renderer.compute( node, indirectStorageBufferAttribute );    // indirect dispatch (WebGPU only)
 await renderer.computeAsync( node );                         // inits first
 await renderer.compileComputeAsync( node | [ nodes ] );      // pre-build pipelines
 ```
-An array of nodes shares one command encoder / compute pass (one timestamp entry). `renderer.compute` increments `info.compute.calls` and `info.compute.frameCalls`. Compute nodes referenced by a material node graph also run automatically once per frame via `ComputeNode.updateBefore`.
+An array of nodes shares one command encoder / compute pass (one timestamp query pair while a `GPUTimer` runs). `renderer.compute` increments `info.compute.calls` and `info.compute.frameCalls`. Compute nodes referenced by a material node graph also run automatically once per frame via `ComputeNode.updateBefore`.
 
 ## 12. Profiling: timestamps, info, Inspector
 
 ```js
-const renderer = new THREE.WebGPURenderer( { trackTimestamp: true } );
 await renderer.init();
-// each frame (do not await in the render loop; resolve is async and coalesced):
-renderer.resolveTimestampsAsync( THREE.TimestampQuery.RENDER );    // 'render'
-renderer.resolveTimestampsAsync( THREE.TimestampQuery.COMPUTE );   // 'compute'
-const ms = renderer.info.render.timestamp;    // GPU ms for the render passes
-const cms = renderer.info.compute.timestamp;  // GPU ms for compute passes
+const timer = new THREE.GPUTimer( renderer );     // r188; no renderer option needed
+// each frame:
+timer.begin();                                    // throws before init or while already active
+renderer.compute( computeNode );                  // every render/compute pass issued here is timed
+renderer.render( scene, camera );
+timer.end().then( ( t ) => {                      // resolves on a later frame; do not block the loop on it
+  if ( t !== null ) console.log( t.delta );       // { start, end, delta } in ms; null when the backend cannot time
+} );
 ```
-- Without `trackTimestamp` (or without device feature `timestamp-query`) `resolveTimestampsAsync` logs `"Timestamp tracking is disabled"` once and returns undefined. `WebGPUTimestampQueryPool( device, type, maxQueries = 2048 )` is created lazily per type.
-- Timestamps are keyed per render context / per compute-node group (uid prefix `c:` for compute), so many separate `renderer.compute()` calls each consume a query pair; pools are bounded (`TimestampQueryPool` default 256, `WebGPUTimestampQueryPool` default 2048). Pass an array of compute nodes to share one entry.
+- `GPUTimer` (r188, exported from `three/webgpu`) replaces `trackTimestamp`, `renderer.resolveTimestampsAsync()`, `info.render.timestamp` and `info.compute.timestamp`, all removed in r188 (the option and the method only warn; the release notes say "deprecate", the source says removed). `THREE.TimestampQuery` is still exported but nothing reads it.
+- Needs device feature `timestamp-query` (WebGPU) or `EXT_disjoint_timer_query_webgl2` (WebGL2), otherwise `end()` resolves `null`. `delta` runs from the start of the first pass to the end of the last one (`0` without any pass). On WebGL `start` and `end` are `null`, only `delta` is set.
+- Queries are read back once per frame in the frame update (`renderer.updateFrame()` when `frameAutoUpdate` is `false`), so the promise of `end()` resolves after that. Use one timer per thing you measure (`webgpu_storage_buffer` keeps a compute timer and a render timer); a timer can `begin()` again before its last result resolved.
+- A query pair is allocated per render / compute pass only while a timer is active (`TimestampQueryPool` default 256 queries, `WebGPUTimestampQueryPool( device, maxQueries = 4096 )`; a full WebGPU query set is swapped for a fresh one). Pass an array of compute nodes to `renderer.compute()` to share one pair.
 
 `renderer.info` (class `Info`):
-- `render`: `calls, frameCalls, drawCalls, triangles, points, lines, timestamp`
-- `compute`: `calls, frameCalls, timestamp`
+- `render`: `calls, frameCalls, drawCalls, triangles, points, lines`
+- `compute`: `calls, frameCalls`
 - `memory`: `geometries, textures, attributes, indexAttributes, storageAttributes, indirectStorageAttributes, readbackBuffers, uniformBuffers, programs, renderTargets, *Size (bytes), total`
+- `resources` (r188): `Set` of `{ type, name, size, creator }`, one entry per tracked GPU resource
 - `frame`, `calls`; `autoReset = true` (set false and call `info.reset()` yourself once per frame when you manage the loop; the bitonic sort example resets per step). `info.dispose()` full reset.
 
 Inspector addon (replaces stats/lil-gui in official examples, r18x):
@@ -334,7 +341,7 @@ const gui = renderer.inspector.createParameters( 'Settings' );    // lil-gui lik
 - `Inspector extends RendererInspector extends InspectorBase` (`createParameters( name )` exists on `Inspector`). `InspectorBase` hooks called by the renderer: `begin/finish`, `beginRender/finishRender`, `beginCompute/finishCompute`, `computeAsync`, `copyFramebufferToTexture`, `copyTextureToTexture`, `inspect( node )`, `dispose`. Default `renderer.inspector` is a no-op `InspectorBase`.
 - In TSL: `.setName( 'x' )` on compute nodes, storage nodes and uniforms labels them in generated shader source and tooling (the birds example notes labels "are reflected within the shader output"). `inspect( node, name?, callback? )` (also `node.toInspector( name, callback )`; `InspectorNode`, WebGPU only) wraps a node so `renderer.inspector.inspect()` receives its value, shown in the Viewer tab.
 - Name your compute nodes (`.setName( 'Update Particles' )`) so Performance/Timeline entries are identifiable.
-- `trackTimestamp` is independent of the Inspector but the Performance tab reads the same pools.
+- The Performance tab times passes with its own `GPUTimer` objects since r188, so it needs no renderer option.
 
 ## 13. Debugging
 
@@ -345,7 +352,7 @@ renderer.debug.onNodeBuilderCreated = ( builder ) => {};         // inspect/modi
 renderer.debug.diagnostics.keywords = true;  // rename identifiers that collide with WGSL/GLSL reserved words
 const { vertexShader, fragmentShader } = await renderer.debug.getShaderAsync( scene, camera, mesh );   // generated WGSL or GLSL for a mesh
 ```
-- `getShaderAsync` compiles `object` then returns the built vertex/fragment source of its `RenderObject`. For compute, log from the node builder: `renderer.debug.onNodeBuilderCreated = ( b ) => { ... }` or attach `.debug()` (`debug()` TSL utility, `tsl-guide/66-debug.md`) to an expression to print the generated code up to that point for stage `compute`. (No dedicated `getComputeShaderAsync` exists in r187.)
+- `getShaderAsync` compiles `object` then returns the built vertex/fragment source of its `RenderObject`. For compute, log from the node builder: `renderer.debug.onNodeBuilderCreated = ( b ) => { ... }` or attach `.debug()` (`debug()` TSL utility, `tsl-guide/66-debug.md`) to an expression to print the generated code up to that point for stage `compute`. (No dedicated `getComputeShaderAsync` exists in r188.)
 - Uncaptured GPU errors are routed to `renderer.onError( { api, type, message, originalEvent } )` (default logs). Device loss to `renderer.onDeviceLost( { api, message, reason, originalEvent } )`; default logs and sets an internal flag that makes `compute`, `compileAsync` no-ops. Override both for production:
 ```js
 renderer.onDeviceLost = ( info ) => { if ( info.reason !== 'destroyed' ) rebuildRenderer(); };
@@ -397,7 +404,7 @@ self.onmessage = async ( { data } ) => {
 };
 ```
 - No DOM in workers: send resize/pointer events as messages; use `ImageBitmapLoader` (not `ImageLoader`/`TextureLoader`) for textures; `Timer`/`performance.now` fine.
-- No official WebGPU worker example ships in r187 (`examples/jsm/offscreen/*` use `WebGLRenderer`); the manual page `offscreencanvas.md` documents the WebGL pattern only. Treat the snippet above as derived from the API, not from an official sample.
+- No official WebGPU worker example ships in r188 (`examples/jsm/offscreen/*` use `WebGLRenderer`); the manual page `offscreencanvas.md` documents the WebGL pattern only. Treat the snippet above as derived from the API, not from an official sample.
 - `OrbitControls` etc. need a DOM element: run them on the main thread and post camera state, or proxy events.
 
 ## 17. Lifecycle: compile, dispose
@@ -405,11 +412,12 @@ self.onmessage = async ( { data } ) => {
 ```js
 await renderer.compileAsync( scene, camera );            // pre-build pipelines; avoids first-frame shader stutter
 await renderer.compileAsync( object, camera, targetScene );   // object not yet added to targetScene
+await renderer.compileAsync( scene, camera, null, ( e ) => console.log( e.loaded, e.total ) );   // onProgress( ProgressEvent ) is the 4th positional argument
 renderer.compile( ... );                                 // getter alias of compileAsync (returns Promise)
-await renderer.compileComputeAsync( computeNode );
+await renderer.compileComputeAsync( computeNode, onProgress );   // onProgress optional
 await renderer.dispose();                                // async; frees internal managers + backend; destroys the GPUDevice only if the renderer created it (not when you passed `device`)
 ```
-Dispose geometries/materials/textures/render targets you created (`.dispose()`); the renderer drops GPU resources on their `dispose` events. `renderer.resetState()` clears cached state after external code touched the context. `renderer.dispose()` also calls `setAnimationLoop( null )`.
+Dispose geometries/materials/textures/render targets you created (`.dispose()`); the renderer drops GPU resources on their `dispose` events. `renderer.resetState()` clears cached state after external code touched the context. `renderer.dispose()` also calls `setAnimationLoop( null )`. r188 signatures are `compileAsync( scene, camera, targetScene = null, onProgress = null )` and `compileComputeAsync( computeNodes, onProgress = null )`. The migration guide 188 -> 189 says `onProgress` moves into a new `options` parameter in r189; r188 source only takes the positional callback, so re-check this call when you upgrade.
 
 ## 18. Pitfalls checklist
 
@@ -425,18 +433,18 @@ Dispose geometries/materials/textures/render targets you created (`.dispose()`);
 10. Storage buffers read in a vertex shader may need `requiredLimits.maxStorageBuffersInVertexStage`.
 11. WebGL fallback: no storage textures, atomics, workgroup memory, indirect, array dispatch; compute is single-number transform feedback; use `.setPBO( true )` on storage nodes that need readback or fragment/vertex sampling (birds/water examples carry `TODO: Fix example with WebGL backend`).
 12. Readbacks (`readRenderTargetPixelsAsync`, `getArrayBufferAsync`) are async and stall; offset/count multiples of 4; release `ReadbackBuffer`.
-13. `timestamp-query` unsupported -> `trackTimestamp` silently off; `info.*.timestamp` stays 0.
+13. `timestamp-query` unsupported -> `GPUTimer.end()` resolves `null`. `trackTimestamp` and `info.*.timestamp` were removed in r188.
 14. After changing `renderPipeline.outputNode` set `renderPipeline.needsUpdate = true`.
 15. After changing a material's `*Node` property set `material.needsUpdate = true`; uniform `.value` changes need nothing.
-16. `WebGPU.isAvailable()` uses top-level await at import time; do not gate the automatic fallback on it unless you really want to block WebGL2-only devices.
+16. `WebGPU.isAvailable()` / `isCompatibilityAvailable()` use top-level await at import time; do not gate the automatic fallback on them unless you really want to block WebGL2-only devices.
 17. Dispose: `renderer.dispose()` is async; do not reuse the canvas for a different renderer before it resolves.
 18. Device lost: default handler only logs. Install `renderer.onDeviceLost` and rebuild.
-19. `hasFeatureAsync`, `initTextureAsync`, `renderAsync`, `waitForGPU`, `getColorBufferType`, `PostProcessing`, `QuadMesh.renderAsync` are deprecated/removed.
+19. `hasFeatureAsync`, `initTextureAsync`, `renderAsync`, `waitForGPU`, `getColorBufferType`, `PostProcessing`, `QuadMesh.renderAsync`, `trackTimestamp`, `resolveTimestampsAsync` are deprecated/removed.
 20. `layers`/`overrideMaterial` pre-pass trick: reset `scene.overrideMaterial = null` before the main render.
 
 ## 19. See also
 
-API pages (sibling `threejs` skill): `references/api/Renderer.md`, `WebGPURenderer.md`, `Backend.md`, `WebGPU.md`, `WebGL.md`, `CanvasTarget.md`, `RenderTarget.md`, `RenderTarget3D.md`, `CubeRenderTarget.md`, `RenderPipeline.md`, `DirectRenderPipeline.md`, `Info.md`, `TimestampQueryPool.md`, `WebGPUTimestampQueryPool.md`, `ReadbackBuffer.md`, `QuadMesh.md`, `ClippingGroup.md`, `InspectorBase.md`, `InspectorNode.md`, `ExternalTexture.md`, `VideoFrameTexture.md`, `XRManager.md`, `OITPassNode.md`, `WebGLNodesHandler.md`, `WGSLNodeBuilder.md`, `GLSLNodeBuilder.md`, `NodeBuilder.md`, `Transpiler.md`.
+API pages (sibling `threejs` skill): `references/api/Renderer.md`, `WebGPURenderer.md`, `Backend.md`, `WebGPU.md`, `WebGL.md`, `CanvasTarget.md`, `RenderTarget.md`, `RenderTarget3D.md`, `CubeRenderTarget.md`, `RenderPipeline.md`, `DirectRenderPipeline.md`, `Info.md`, `GPUTimer.md`, `TimestampQueryPool.md`, `WebGPUTimestampQueryPool.md`, `ReadbackBuffer.md`, `QuadMesh.md`, `ClippingGroup.md`, `InspectorBase.md`, `InspectorNode.md`, `ExternalTexture.md`, `VideoFrameTexture.md`, `XRManager.md`, `OITPassNode.md`, `WebGLNodesHandler.md`, `WGSLNodeBuilder.md`, `GLSLNodeBuilder.md`, `NodeBuilder.md`, `Transpiler.md`.
 
 Local docs: `webgpurenderer.md` and `offscreencanvas.md` manual pages; `tsl-guide/28-compute-stage.md`, `54-pass.md`, `55-mrt.md`, `58-rtt.md`, `66-debug.md`, `80-transpiler.md`, `81-wgsl.md`, `82-glsl.md`; `compute.md` (this folder).
 

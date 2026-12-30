@@ -218,7 +218,7 @@ Certain types are composed of multiple elements. For example a `vec3` is compose
 
 The current node builder.   | **Returns:** The type of the node.
 
-### .getHash( builder : NodeBuilder ) : string
+### .getHash( builder : NodeBuilder ) : number  | string
 
 Returns the hash of the node which is used to identify the node. By default it's the Node#uuid however derived node classes might have to overwrite this method depending on their implementation.
 
@@ -249,10 +249,6 @@ The current node builder.  |
 The output of the node.
 
 Default is `null`.   | **Returns:** The type of the node.
-
-### .getScope() : Node
-
-Returns the references to this node which is by default `this`.   **Returns:** A reference to this node.
 
 ### .getSerializeChildren() : Generator.<Object>
 
@@ -313,6 +309,14 @@ Whether this node allows caching its result in a temporary variable. Caching is 
  | **builder**  |
 
 The current node builder.   | **Returns:** Whether temporary caching is allowed.
+
+### .isDeadCode( builder : NodeBuilder ) : boolean
+
+Whether this node is dead code, e.g. an assignment to a variable that is never read. Dead code is not analyzed, generated nor updated. Nodes are not dead code by default, since they can have side effects.
+
+ | **builder**  |
+
+The current node builder.   | **Returns:** Whether this node is dead code.
 
 ### .isGlobal( builder : NodeBuilder ) : boolean
 
@@ -393,13 +397,18 @@ Serializes the node into the three.js JSON Object/Scene format.
 
 An optional JSON object that already holds serialized data from other scene objects.   | **Returns:** The serialized node.
 
-### .traverse( callback : traverseCallback )
+### .traverse( callback : traverseCallback, visited : Set.<Node> )
 
 Can be used to traverse through the node's hierarchy.
 
  | **callback**  |
 
 A callback that is executed per node.  |
+ | **visited**  |
+
+The nodes already visited, to avoid circular references.
+
+Default is `new Set()`.  |
 
 ### .update( frame : NodeFrame ) : boolean (abstract)
 

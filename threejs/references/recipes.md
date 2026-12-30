@@ -2,7 +2,7 @@
 
 When to read this: you need a working minimal setup, a quick diagnosis for a blank/black/wrong render, or a self-contained pattern for backgrounds, transparency, multi-view rendering, billboards, canvas textures, text, lines, HTML labels, Shadertoy ports, basic post-processing, disposal, debugging, screenshots, game-loop structure, or the "what needs `needsUpdate`" matrix. Lighting/shadows/environment lives in `lighting-shadows.md`; deep post-processing, picking, rendering-on-demand and OffscreenCanvas have their own references (short cross-refs below).
 
-Version: three r187 (npm `three@0.187.0`).
+Version: three r188 (npm `three@0.188.0`).
 
 ## Contents
 1. Scene setup starter (Vite, import map CDN, WebGPURenderer)
@@ -66,13 +66,13 @@ renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, came
 ```html
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
 } }
 </script>
 <script type="module" src="main.js"></script>
 ```
-Alternative CDN host: `https://unpkg.com/three@0.187.0/build/three.module.js` and `https://unpkg.com/three@0.187.0/examples/jsm/`. Use one version and one CDN for everything (mixing duplicates the library and breaks `instanceof`). For WebGPU/TSL import from `three/webgpu` and `three/tsl` (package exports map to `build/three.webgpu.js` and `build/three.tsl.js`); with an import map add `"three/webgpu": ".../build/three.webgpu.js"` and `"three/tsl": ".../build/three.tsl.js"`. Do not mix `three` and `three/webgpu` classes in one app: import everything from `three/webgpu` (it re-exports core).
+Alternative CDN host: `https://unpkg.com/three@0.188.0/build/three.module.js` and `https://unpkg.com/three@0.188.0/examples/jsm/`. Use one version and one CDN for everything (mixing duplicates the library and breaks `instanceof`). For WebGPU/TSL import from `three/webgpu` and `three/tsl` (package exports map to `build/three.webgpu.js` and `build/three.tsl.js`); with an import map add `"three/webgpu": ".../build/three.webgpu.js"` and `"three/tsl": ".../build/three.tsl.js"`. Do not mix `three` and `three/webgpu` classes in one app: import everything from `three/webgpu` (it re-exports core).
 
 ### WebGPURenderer (async init)
 ```js
@@ -105,9 +105,9 @@ Set CSS `canvas{width:100%;height:100%;display:block}`; call from the loop. `set
 | Black screen with WebGPURenderer | `render()` before `await renderer.init()` (throws) ; or imported WebGL classes from `three` in a TSL/node setup (use `three/webgpu`); WebGPU unavailable and `forceWebGL` ignored by browser flags. |
 | Texture not showing | Image not loaded yet (use loader callback or `await loadAsync`); wrong path (404 in network tab); no UVs on custom geometry; `colorSpace` not set (looks washed out, not missing); material `side` culls plane; needs lights (non-Basic material); `texture.needsUpdate = true` missing for Canvas/Data/Video textures changed at runtime; non-power-of-two with `repeat` needs `wrapS/T = RepeatWrapping`. |
 | Texture looks washed-out / too dark | Color textures (`map`, `emissiveMap`, `matcap`) need `texture.colorSpace = THREE.SRGBColorSpace`; data textures (normal, roughness, metalness, AO, bump, displacement) stay `NoColorSpace`. |
-| Shadow not appearing | `renderer.shadowMap.enabled = true`; `light.castShadow = true`; `mesh.castShadow` on casters and `mesh.receiveShadow` on receivers; shadow camera frustum doesn't cover the casters (see `lighting-shadows.md`); `MeshBasicMaterial` ignores lights/shadows; light type unsupported (AmbientLight/HemisphereLight/LightProbe/RectAreaLight cast no shadows). |
+| Shadow not appearing | `renderer.shadowMap.enabled = true`; `light.castShadow = true`; `mesh.castShadow` on casters and `mesh.receiveShadow` on receivers; shadow camera frustum doesn't cover the casters (see `lighting-shadows.md`); `MeshBasicMaterial` ignores lights/shadows; light type unsupported (AmbientLight/HemisphereLight/RectAreaLight cast no shadows). |
 | GLTF too dark | No lights and no `scene.environment`: PBR needs light. Add an environment (`RoomEnvironment` via PMREM, or HDR) and/or lights; check `renderer.toneMapping`/`toneMappingExposure`. |
-| GLTF too bright / blown out | Legacy-style light intensities (physical units since r155: `useLegacyLights` removed); environment plus several lights double-lit; remove duplicates; `scene.environmentIntensity`; set `toneMapping = THREE.ACESFilmicToneMapping`, lower `toneMappingExposure`. |
+| GLTF too bright / blown out | Legacy-style light intensities (physical units since r155: `useLegacyLights` removed); environment plus several lights double-lit; remove duplicates; since r188 an `AmbientLight`/`HemisphereLight` fill also adds specular reflections on Standard/Physical materials, so lower its `intensity` when an environment map is set; `scene.environmentIntensity`; set `toneMapping = THREE.ACESFilmicToneMapping`, lower `toneMappingExposure`. |
 | Blurry canvas | Canvas drawing buffer size != display size or ignoring pixel ratio. Use the resize helper; `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))`. |
 | Stretched image after resize | Forgot `camera.aspect = w/h; camera.updateProjectionMatrix()`. |
 | Z-fighting / flicker | Raise `near` (0.1 not 0.0001), reduce `far`; use `logarithmicDepthBuffer: true` in WebGLRenderer ctor for huge ranges (cost: no early-z); offset coplanar surfaces with `material.polygonOffset`. |
@@ -237,7 +237,7 @@ Gotchas:
 - Scissor/viewport are in CSS pixels (renderer multiplies by pixel ratio).
 - Set each scene's `background` (opaque) or clear color per view; with scissor test the scene background only fills the scissor area.
 - Share geometries/materials/textures freely across scenes (one context).
-- Not in r187: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate` and `shadowMap.autoUpdate` are the real auto-update flags.
+- Not in r188: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate` and `shadowMap.autoUpdate` are the real auto-update flags.
 
 ### Solution B (WebGPURenderer): `CanvasTarget`
 One renderer drawing to several canvases: `const target = new THREE.CanvasTarget(canvas); renderer.setCanvasTarget(target); renderer.render(scene, camera);` (see `examples/webgpu_multiple_canvas.html`, `api/CanvasTarget.md`, `api/Renderer.md` `setCanvasTarget`/`getCanvasTarget`). Call `target.dispose()` when done.
@@ -450,7 +450,8 @@ composer.addPass(new OutputPass());                                   // tone ma
 - Composer ping-pongs two render targets; each `Pass` has `enabled`, `needsSwap`, `clear`, `renderToScreen` (last enabled pass renders to screen automatically).
 - Working buffers are linear half-float; `OutputPass` is what applies `renderer.toneMapping`/`outputColorSpace`. Without it, output looks dark/flat. The renderer's own tone mapping is skipped when rendering to a render target.
 - `composer.dispose()` frees render targets; also dispose passes that have `dispose()`.
-- Tune effects through their `uniforms`/properties (e.g. `bloomPass.strength`, `filmPass.uniforms.intensity.value`). Available passes in r187 examples: AfterimagePass, BloomPass, BokehPass, DotScreenPass, FilmPass, FXAAPass, GlitchPass, GTAOPass, HalftonePass, LUTPass, OutlinePass, OutputPass, RenderPixelatedPass, RenderTransitionPass, SAOPass, SMAAPass, SSAARenderPass, SSAOPass, SSRPass, TAARenderPass, UnrealBloomPass, ShaderPass, TexturePass, SavePass, MaskPass, ClearPass, CubeTexturePass.
+- Tune effects through their `uniforms`/properties (e.g. `bloomPass.strength`, `filmPass.uniforms.intensity.value`). Available passes in r188 examples: AfterimagePass, BloomPass, BokehPass, DotScreenPass, FilmPass, FXAAPass, GlitchPass, HalftonePass, LUTPass, OutlinePass, OutputPass, RenderPixelatedPass, RenderTransitionPass, SMAAPass, SSAARenderPass, UnrealBloomPass, ShaderPass, TexturePass, MaskPass, ClearPass, CubeTexturePass.
+- Removed in r188 (importing them fails): `GTAOPass`, `SAOPass`, `SSAOPass` and `SSRPass`. The addons have no WebGL replacement: ambient occlusion and screen-space reflections now need WebGPURenderer with `GTAONode`/`SSAONode`/`SSRNode` (`three/addons/tsl/display/`). Also removed: `TAARenderPass` (use `SSAARenderPass`), `SavePass`, and `GammaCorrectionShader` (use `OutputPass`).
 - Antialiasing: MSAA from `antialias: true` does not apply to the composer's targets; add `FXAAPass`/`SMAAPass` or give the composer a multisampled target (`new WebGLRenderTarget(w, h, { samples: 4 })`).
 - **WebGPU:** `EffectComposer` does not apply. Use `THREE.RenderPipeline` (renamed from `PostProcessing` in r183) with TSL: `const rp = new THREE.RenderPipeline(renderer); const scenePass = pass(scene, camera); rp.outputNode = scenePass.getTextureNode('output').add(bloom(...))`; render with `rp.render()`. See `examples/webgpu_postprocessing_bloom.html` and the dedicated post-processing reference.
 
@@ -570,7 +571,7 @@ class Component { constructor(gameObject) { this.gameObject = gameObject; } upda
 - **Input manager:** components read abstract `inputManager.keys.left.down` rather than raw events; map keyboard + touch buttons to the same state.
 - **Delta time clamp:** `globals.deltaTime = Math.min(now - then, 1 / 20)` so a tab switch/hitch doesn't teleport entities or explode physics (`position += velocity * dt`). Prefer `THREE.Timer`: `timer.update(); const dt = Math.min(timer.getDelta(), 0.05);` (call `timer.connect(document)` to pause on hidden tabs). `Clock` is deprecated.
 - Animation: `mixer.update(dt)` each frame; `AnimationMixer` clips for state transitions (finite-state machine for NPC behavior).
-- Loading: `LoadingManager` `onProgress` for a progress bar; `SkeletonUtils.clone` (`three/addons/utils/SkeletonUtils.js`) to instance skinned models.
+- Loading: `LoadingManager` `onProgress` for a progress bar (WebGPURenderer: the r188 addon `LoadingScreen`, `three/addons/misc/LoadingScreen.js`, is a ready-made startup overlay, see `loaders-assets.md`); `SkeletonUtils.clone` (`three/addons/utils/SkeletonUtils.js`) to instance skinned models.
 - Camera follow, offscreen indicators: `Frustum.containsPoint` and `project()` for HUD.
 
 ---

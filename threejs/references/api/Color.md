@@ -363,7 +363,7 @@ The vector to set.   | **Returns:** A reference to this color.
 
 ### .setHSL( h : number, s : number, l : number, colorSpace : string ) : Color
 
-Sets this color from RGB values.
+Sets this color from HSL values.
 
  | **h**  |
 
@@ -435,7 +435,7 @@ Default is `SRGBColorSpace`.   | **Returns:** A reference to this color.
 
 ### .sub( color : Color ) : Color
 
-Subtracts the RGB values of the given color from the RGB values of this color.
+Subtracts the RGB values of the given color from the RGB values of this color. The resulting components are clamped to a minimum of `0`.
 
  | **color**  |
 

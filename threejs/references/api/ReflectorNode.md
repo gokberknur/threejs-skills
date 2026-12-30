@@ -26,7 +26,7 @@ Constructs a new reflector node.
 
 An object holding configuration parameters.
 
-Default is `{}`.
+Default is `null`.
 
  | **target**  |
 
@@ -58,7 +58,7 @@ Default is `false`.  |
 Anti-Aliasing samples of the internal render-target.  |
  | **defaultTexture**  |
 
-The default texture node.  |
+The default texture.  |
  | **reflector**  |
 
 The reflector base node.   | |
@@ -72,6 +72,10 @@ A reference to the internal reflector node.
 ### .target : Object3D
 
 A reference to 3D object the reflector is linked to.
+
+### .updateMatrix : boolean (readonly)
+
+Returns `false` because the reflection is sampled using screen-space UVs.   **Overrides:** TextureNode#updateMatrix
 
 ## Methods
 

@@ -10,7 +10,7 @@ A render target used in context of WebGLRenderer.
 
 ### new WebGLRenderTarget( width : number, height : number, options : RenderTarget~Options )
 
-Constructs a new 3D render target.
+Constructs a new render target.
 
  | **width**  |
 

@@ -1,6 +1,6 @@
 # Updating the skills to a new three.js release
 
-three.js ships monthly (`r187` = `three@0.187.x`, and so on). The skills have two
+three.js ships monthly (`r188` = `three@0.188.x`, and so on). The skills have two
 layers, and they age differently:
 
 | Layer | Files | How it updates |
@@ -15,19 +15,19 @@ layers, and they age differently:
    ```sh
    python3 tools/update-corpus.py --dry-run     # report only
    python3 tools/update-corpus.py               # latest npm version, writes files
-   python3 tools/update-corpus.py 0.187.0       # or pin a version
+   python3 tools/update-corpus.py 0.188.0       # or pin a version
    ```
 
    Read the report: added/removed API pages, new migration-guide sections, and
    files still mentioning the previous release's version string.
 
 2. **Read the new migration-guide section** in `tools/corpus/migration.md`
-   (`## 186 → 187`). Every line there is a potential wrong statement in a digest.
+   (`## 187 → 188`). Every line there is a potential wrong statement in a digest.
    `grep -rn` each renamed/removed symbol across `*/SKILL.md` and
    `*/references/*.md` (excluding `api/`, `tsl-guide/`, `tsl-reference.md`) and fix.
 
 3. **Bump version strings** in the four `SKILL.md` files and `README.md`:
-   `0.187.0` → new version, `r187` → new revision. The import-map snippets pin
+   `0.188.0` → new version, `r188` → new revision. The import-map snippets pin
    the exact version on purpose.
 
 4. **Re-digest what changed.** For small releases, editing by hand is enough.
@@ -47,7 +47,7 @@ layers, and they age differently:
    assertions include "no deprecated APIs"; update those lists when something
    new is deprecated.
 
-7. Commit with the version in the message, e.g. `threejs skills: r187`.
+7. Commit with the version in the message, e.g. `threejs skills: r188`.
 
 ## Sources the updater reads
 
@@ -92,3 +92,34 @@ that memory gets wrong:
     `tsl-reference.md` entries (`git diff | grep '^-### '`).
 - Signature changes hide in `tsl-reference.md` too: `grayscale()` returns a
   `float` since r187, not a `vec3`.
+
+## Things that bit us at r188
+
+- r188 removed the WebGL post-processing passes for ambient occlusion
+  (`SSAOPass`, `SAOPass`, `GTAOPass`), screen-space reflections (`SSRPass`)
+  and temporal anti-aliasing (`TAARenderPass`). `WebGLRenderer` ships no
+  replacement, so every "both renderers" table and every WebGL stack in the
+  digests had to change, not only the lines that named a pass. Diff
+  `examples/jsm` between the two release tags to see what is left.
+- The Migration Guide missed changes again. These came from the corpus diff
+  and the source: `storage()` lost its `count` argument, `denoise()` takes an
+  options object, `trackTimestamp` and `resolveTimestampsAsync()` only warn
+  (`GPUTimer` replaces them), `Sky` deprecates `turbidity`, and `pass()`
+  gained a `type` option.
+- Docs and source disagreed inside the same release. The TSL guide still
+  documents the `getShadow` and `getAO` context callbacks, which the r188
+  source no longer reads (it uses the `ao` and `shadow` context values). The
+  release notes say `TriangleBlurShader` was removed and `trackTimestamp`
+  deprecated; the r188 tree still has the shader and has removed the option.
+  When they disagree, follow the release checkout.
+- A doc-only type change can contradict an earlier fix. `hash()` documented a
+  float seed in r187 and a uint seed in r188, while the code (`seed.toUint()`)
+  is the same in both. The r187 digests said to convert `instanceIndex` to
+  float first, and an eval assertion required it. Read the source before a
+  changed signature in `tsl-reference.md` becomes guidance.
+- Example names go stale too. r188 renamed or removed 21 examples; grep every
+  `webgl_*` and `webgpu_*` name in the digests against
+  `threejs/references/examples-index.md`.
+- An eval run can read `evals/evals.json` inside the skill folder. One r188
+  run printed two assertion lines while grepping the skill. Point eval runs at
+  a copy of the skill without `evals/`.

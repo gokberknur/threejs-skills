@@ -4,67 +4,62 @@ TimestampQueryPool →
 
 # WebGLTimestampQueryPool
 
-Manages a pool of WebGL timestamp queries for performance measurement. Handles creation, execution, and resolution of timer queries using WebGL extensions.
+Manages the WebGL timer queries of GPU timers. While timers are active, a `TIME_ELAPSED` query measures the render and compute calls. The query restarts when a timer begins or ends, so each query adds its elapsed time to the timers that were active during it.
 
 ## Constructor
 
-### new WebGLTimestampQueryPool( gl : WebGLRenderingContext  | WebGL2RenderingContext, type : string, maxQueries : number )
+### new WebGLTimestampQueryPool( gl : WebGL2RenderingContext, ext : EXTDisjointTimerQueryWebGL2 )
 
 Creates a new WebGL timestamp query pool.
 
  | **gl**  |
 
 The WebGL context.  |
- | **type**  |
+ | **ext**  |
 
-The type identifier for this query pool.  |
- | **maxQueries**  |
+The `EXT_disjoint_timer_query_webgl2` extension.  |
 
-Maximum number of queries this pool can hold.
+## Properties
 
-Default is `2048`.  |
+### .activeQuery : Object
+
+The active query, `null` if there is none.
+
+Default is `null`.
+
+### .queries : Array.<Object>
+
+The ended queries waiting for their results.
 
 ## Methods
 
-### .allocateQueriesForContext( uid : string ) : number
+### .beginTimer() : Object
 
-Allocates a pair of queries for a given render context.
-
- | **uid**  |
-
-A unique identifier for the render context.   | **Overrides:** TimestampQueryPool#allocateQueriesForContext   **Returns:** The base offset for the allocated queries, or null if allocation failed.
-
-### .beginQuery( uid : string )
-
-Begins a timestamp query for the specified render context.
-
- | **uid**  |
-
-A unique identifier for the render context.  |
+Starts a GPU timer.   **Overrides:** TimestampQueryPool#beginTimer   **Returns:** The timer.
 
 ### .dispose()
 
-Releases all resources held by this query pool. This includes deleting all query objects and clearing internal state.   **Overrides:** TimestampQueryPool#dispose
+Dispose of the query pool.   **Overrides:** TimestampQueryPool#dispose
 
-### .endQuery( uid : string )
+### .endTimer( timer : Object ) : Promise.<Object>
 
-Ends the active timestamp query for the specified render context.
+Ends the given GPU timer.
 
- | **uid**  |
+ | **timer**  |
 
-A unique identifier for the render context.  |
+The timer returned by WebGLTimestampQueryPool#beginTimer.   | **Overrides:** TimestampQueryPool#endTimer   **Returns:** A Promise that resolves with the timer once all its queries are read back.
 
-### .resolveQueriesAsync() : Promise.<number> (async)
+### .getDuration( timer : Object ) : number
 
-Asynchronously resolves all completed queries and returns the total duration.   **Overrides:** TimestampQueryPool#resolveQueriesAsync   **Returns:** The total duration in milliseconds, or the last valid value if resolution fails.
+Returns the GPU time of the given timer, the sum of its elapsed times.
 
-### .resolveQuery( query : WebGLQuery ) : Promise.<number> (async)
+ | **timer**  |
 
-Resolves a single query, checking for completion and disjoint operation.
+The timer, ended and resolved.   | **Overrides:** TimestampQueryPool#getDuration   **Returns:** The GPU time in milliseconds, or `null` if a query was disjoint.
 
- | **query**  |
+### .resolveQueries()
 
-The query object to resolve.   | **Returns:** The elapsed time in milliseconds.
+Reads back the ended queries whose results are available.   **Overrides:** TimestampQueryPool#resolveQueries
 
 ## Source
 

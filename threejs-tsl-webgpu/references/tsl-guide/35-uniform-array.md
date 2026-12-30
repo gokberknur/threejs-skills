@@ -5,7 +5,7 @@
 It is possible to use the same [Array](#array) logic for uniforms using Three.js native components or primitive values.
 
 ::: api uniformArray( values, type? )
-- **values**: `Array` - Array of initial values (e.g. `Color`, `Vector3`, numbers, etc.).
+- **values**: `Array` - Array of initial values (e.g. `Color`, `Vector3`, numbers, or constant nodes such as `vec3( 1, 0, 0 )`).
 - **type**: `string` - (Optional) Explicit TSL type name (e.g. `'color'`, `'vec3'`, etc.). Defaults to `null`.
 :::
 

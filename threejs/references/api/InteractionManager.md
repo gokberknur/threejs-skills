@@ -4,7 +4,7 @@ InteractionManager - Three.js Docs
 
 Manages interaction for 3D objects independently of the scene graph.
 
-For objects with an HTMLTexture, the manager computes CSS `matrix3d` transforms each frame so the underlying HTML elements stay aligned with their meshes. Because the elements are children of the canvas, the browser dispatches pointer events to them natively.
+For objects with an HTMLTexture, the manager updates the canvas transforms of the underlying HTML elements each frame so they stay aligned with their meshes. Because the elements are children of the canvas, the browser dispatches pointer events to them natively.
 
 ## Code Example
 

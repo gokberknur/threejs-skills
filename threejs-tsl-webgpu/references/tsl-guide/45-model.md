@@ -43,3 +43,28 @@ const ripple = wave.sin().abs().oneMinus().pow( 3.0 ); // Soft, high-contrast gl
 // Mix a sleek dark metallic blue with glowing neon energy ripples
 model.material.colorNode = ripple.mix( color( 0x050c18 ), color( 0xffaa00 ) );
 ```
+
+### Level of Detail Transition
+
+With `lod.transition = true`, adjacent levels of a `LOD` crossfade instead of switching at once: the `hysteresis` of a level, a fraction of its distance, becomes the band before that distance over which it fades in while the previous level fades out. Both levels are drawn in the band, and their materials blend them with `lodTransition` or `lodDither()`.
+
+::: api lodTransition : float - Opacity of the level of detail drawn by the current object, from `0` to `1`. The opacities of the two levels in a transition add up to `1`. `1` for objects outside of a `LOD` and levels drawn alone. :::
+
+::: api lodDither( noise? ) : bool - Returns whether the current fragment is drawn during a transition, a screen-door mask without blending. The masks of the two levels are complementary, so every pixel is drawn by one of them.
+- **noise**: `float` - (Optional) The threshold of the fragment in `[0, 1)`, the same for both levels. Defaults to `interleavedGradientNoise( screenCoordinate )`.
+:::
+
+::: api lodTransitionState : float - Crossfade state of the level of the nearest `LOD` above the object: the progress of the transition when the level fades in, the progress minus one when it fades out, and `1` when it is drawn alone. :::
+
+```js
+import * as THREE from 'three/webgpu';
+import { lodDither } from 'three/tsl';
+
+statueMaterial.maskNode = lodDither();
+impostorMaterial.maskNode = lodDither();
+
+const lod = new THREE.LOD();
+lod.transition = true;
+lod.addLevel( statue, 0 );
+lod.addLevel( impostor, 50, 0.2 ); // crossfade from 40 to 50 units: the hysteresis is a fraction of the distance
+```

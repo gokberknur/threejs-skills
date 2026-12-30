@@ -76,7 +76,7 @@ An array holding the SH coefficients.  |
 
 The array offset where to start copying.
 
-Default is `0`.   | **Returns:** A clone of this instance.
+Default is `0`.   | **Returns:** A reference to this spherical harmonics.
 
 ### .getAt( normal : Vector3, target : Vector3 ) : Vector3
 

@@ -56,14 +56,6 @@ Default is `'render'`.   **Overrides:** BufferNode#updateType
 
 ## Methods
 
-### .element( indexNode : IndexNode ) : UniformArrayElementNode
-
-Overwrites the default `element()` method to provide element access based on UniformArrayNode.
-
- | **indexNode**  |
-
-The index node.  |
-
 ### .generateNodeType( builder : NodeBuilder ) : string
 
 This method is overwritten since the node type is inferred from the padded type.

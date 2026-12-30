@@ -16,23 +16,7 @@ Constructs a new light probe node.
 
 The light probe.
 
-Default is `null`.  |
-
-## Properties
-
-### .lightProbe : UniformArrayNode
-
-Light probe represented as a uniform of spherical harmonics.
-
-## Methods
-
-### .update( frame : NodeFrame )
-
-Overwritten to updated light probe specific uniforms.
-
- | **frame**  |
-
-A reference to the current node frame.   | **Overrides:** AnalyticLightNode#update
+Default is `null`.   | **Deprecated:** since r188.
 
 ## Source
 

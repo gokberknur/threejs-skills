@@ -10,7 +10,7 @@ Node material version of MeshMatcapMaterial.
 
 ### new MeshMatcapNodeMaterial( parameters : Object )
 
-Constructs a new mesh normal node material.
+Constructs a new mesh matcap node material.
 
  | **parameters**  |
 
