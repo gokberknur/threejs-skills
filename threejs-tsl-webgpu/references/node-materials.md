@@ -1,6 +1,6 @@
-# NodeMaterial family (three.js r187)
+# NodeMaterial family (three.js r188)
 
-When to read this: you are choosing a `*NodeMaterial`, wiring TSL nodes into material slots, overriding the material pipeline (`setupXXX`, custom lighting model), instancing/skinning/morphing with node materials, migrating `onBeforeCompile`/`ShaderMaterial` code, or you want a complete working material recipe. For TSL syntax and functions read `tsl-cheatsheet.md`. Verified against `src/materials/nodes/*.js`, `src/nodes/**`, the API pages, and `examples/webgpu_*.html` (r187).
+When to read this: you are choosing a `*NodeMaterial`, wiring TSL nodes into material slots, overriding the material pipeline (`setupXXX`, custom lighting model), instancing/skinning/morphing with node materials, migrating `onBeforeCompile`/`ShaderMaterial` code, or you want a complete working material recipe. For TSL syntax and functions read `tsl-cheatsheet.md`. Verified against `src/materials/nodes/*.js`, `src/nodes/**`, the API pages, and `examples/webgpu_*.html` (r188).
 
 ## Table of contents
 
@@ -43,7 +43,7 @@ Import everything from `three/webgpu` (`import * as THREE from 'three/webgpu'`).
 | `PointsNodeMaterial` | `SpriteNodeMaterial` | false | none | `sizeNode`, plus Sprite's `rotationNode`, `scaleNode`, `sizeAttenuation`; also usable on `Mesh`/instanced quads |
 | `SpriteNodeMaterial` | `NodeMaterial` | false | none | `positionNode` (view-space anchor, see below), `rotationNode`, `scaleNode`, `sizeAttenuation`; `transparent = true` by default |
 | `ShadowNodeMaterial` | `NodeMaterial` | true | `ShadowMaskModel` (renders received shadow as alpha) | `transparent = true`; classic `ShadowMaterial` equivalent |
-| `VolumeNodeMaterial` | `NodeMaterial` | true | `VolumetricLightingModel` | `steps = 25`, `offsetNode`, `scatteringNode`; `side = BackSide`, `transparent`, no depthTest/depthWrite |
+| `VolumeNodeMaterial` | `NodeMaterial` | true | `VolumetricLightingModel` | `steps = 25`, `offsetNode`, `scatteringNode`, and since r188 `scatteringEmissiveNode`, `scatteringAnisotropyNode`; lit only by point, spot and rect area lights; `side = BackSide`, `transparent`, no depthTest/depthWrite |
 | `WoodNodeMaterial` | `MeshPhysicalMaterial` base in `examples/jsm/materials/WoodNodeMaterial.js` (addon) | | | `three/addons/materials/WoodNodeMaterial.js`; `WoodNodeMaterial.fromPreset('walnut', 'gloss')`; not exported from `three/webgpu` |
 
 Class names also appear as `material.type`; `NodeMaterial` types map from classic ones through `renderer.library` (see section 5). Constructors take a parameters object that is applied with `setValues` (works for node slots too): `new THREE.MeshStandardNodeMaterial({ colorNode: ..., roughness: 0.4 })`.
@@ -54,7 +54,7 @@ There is no `shadowNode` or `shadowPositionNode` slot on any material (shadows a
 
 ## 2. How slots are evaluated
 
-`NodeMaterial.setup(builder)` (r187) in order:
+`NodeMaterial.setup(builder)` (r188) in order:
 
 ```
 VERTEX stage (builder.addStack)
@@ -73,9 +73,9 @@ FRAGMENT stage
   if fragmentNode === null:
     setupDiffuseColor    maskNode discard; colorNode (or materialColor) x vertexColor x instanceColor x batchColor;
                          opacityNode (or materialOpacity); alphaTestNode/alphaTest (+alphaToCoverage); alphaHash; opaque -> a = 1
-    setupAmbientOcclusion  aoNode (or materialAO if aoMap), context.getAO
+    setupAmbientOcclusion  aoNode (or materialAO if aoMap), multiplied by context.ao (builtinAOContext; skipped if transparent)
     setupVariants        subclass-specific: roughness/metalness/clearcoat/... -> property nodes
-    setupLighting        lightsNode (or scene lights), envNode / scene env, lightMap, AO, backdropNode/backdropAlphaNode,
+    setupLighting        lightsNode (or scene lights), envNode / scene env, lightMapNode / lightMap, AO, backdropNode/backdropAlphaNode,
                          lighting model (setupLightingModel), + emissive (emissiveNode or materialEmissive)
     basicOutput = vec4(outgoingLight, diffuseColor.a).max(0)
     setupOutput          fog (if material.fog) then premultipliedAlpha
@@ -104,7 +104,8 @@ All `null` by default (`null` = use the classic property / default behavior). Ty
 | `maskNode` | bool | fragment | `bool(maskNode).not().discard()` runs FIRST | discards when `false`; does not touch alpha; shadow equivalent: `maskShadowNode` |
 | `normalNode` | vec3 (view space) | fragment | replaces `normalMap`/`bumpMap` (default `materialNormal`) | must be a view-space normal: `normalMap(...)`, `bumpMap(height, scale, baseNormal?)` (third arg since r187 layers bump on top of e.g. a `normalMap(...)`), `normalView`, `normalFlat`, `modelNormalMatrix.mul(n)`; for world-space use `transformNormalByViewMatrix(n)` |
 | `emissiveNode` | vec3 | fragment | added to outgoing light; replaces `emissive` x `emissiveMap` | declared on `MeshStandardNodeMaterial` and, since r187, on `MeshLambertNodeMaterial`, `MeshPhongNodeMaterial`, `MeshToonNodeMaterial`; also honored on any NodeMaterial subclass (`MeshBasicNodeMaterial` example: `webgpu_instance_uniform`); not tone-clamped, HDR values bloom |
-| `aoNode` | float | fragment | ambient occlusion: multiplies indirect diffuse/specular | default `materialAO` when `aoMap` present |
+| `aoNode` | float | fragment | ambient occlusion: multiplies indirect diffuse/specular | default `materialAO` when `aoMap` present; `1` = no occlusion, `0` = full occlusion |
+| `lightMapNode` | vec3 | fragment | replaces `lightMap` x `lightMapIntensity` (default `materialLightMap`) | added in r188; e.g. the output of a denoiser |
 | `envNode` | vec3 / lighting node | fragment | replaces env map / `scene.environment` IBL | wrapped in `EnvironmentNode` (Standard/Physical) or `BasicEnvironmentNode` |
 | `lightsNode` | `LightsNode` | fragment | selective lights; `lights([])` = no lights; with `.context({ lightingModel })` custom model | when set, lighting runs even if `material.lights === false` |
 | `backdropNode` | vec3 | fragment | color visible "behind" the surface; blended into outgoing light | refraction: `viewportSharedTexture(uv)` |
@@ -116,11 +117,11 @@ All `null` by default (`null` = use the classic property / default behavior). Ty
 | `fragmentNode` | vec4 | fragment | replaces the entire fragment path (diffuse, lighting) | fog/premultipliedAlpha still applied via `setupOutput`; MRT handling differs |
 | `outputNode` | vec4 | fragment | final composite AFTER lighting+fog | replaces the fogged result; the `output` property node still holds the original |
 | `mrtNode` | `MRTNode` | fragment | extra MRT attachments for this material | merged with the pass MRT (`pass.setMRT(mrt({...}))`) |
-| `contextNode` | `ContextNode` | both | material-wide context: `getUV`, `getAO`, `getShadow`, `overrideNode(s)` | `material.contextNode = overrideNode(positionLocal, () => ...)` |
+| `contextNode` | `ContextNode` | both | material-wide context: `getUV`, `builtinAOContext()`, `builtinShadowContext()`, `overrideNode(s)` (the `getAO` / `getShadow` context callbacks are gone in r188 source) | `material.contextNode = overrideNode(positionLocal, () => ...)` |
 | `castShadowNode` | vec4 | fragment (shadow pass) | color+opacity of cast (transmitted) shadow | needs `renderer.shadowMap.transmitted = true` |
-| `castShadowPositionNode` | vec3 | VERTEX (shadow pass) | position used when rendering the shadow map | keep identical to `positionNode` for displaced meshes |
+| `castShadowPositionNode` | vec3 (local) | VERTEX (shadow pass) | local vertex position used when rendering this object into shadow maps | defaults to `positionNode` if set, else `positionLocal`; set it only when the shadow should differ from the visible shape |
 | `receivedShadowNode` | `Fn(([shadow]) => vec4)` | fragment | custom shading of received shadow | |
-| `receivedShadowPositionNode` | vec3 (world) | fragment | position used to sample shadow maps | |
+| `receivedShadowPositionNode` | vec3 (world) | fragment | position used to look up shadow maps when this material receives shadows | default `positionWorld` |
 | `maskShadowNode` | bool | fragment (shadow pass) | discard in shadow map pass when `false` | pair with `maskNode` for dissolve |
 
 Non-node flags with node-relevant behavior: `fog` (default true), `lights`, `transparent`, `side`, `blending`, `depthWrite/depthTest`, `alphaToCoverage`, `alphaHash`, `premultipliedAlpha`, `vertexColors`, `flatShading`, `clippingPlanes`.
@@ -146,14 +147,14 @@ Gotchas:
 
 ### MeshPhysicalNodeMaterial (adds)
 
-A lobe is only compiled in if the classic value is `> 0` **or its node is set** (`useClearcoat`, `useSheen`, `useIridescence`, `useAnisotropy`, `useTransmission`, `useDispersion`, `useRetroreflection`). Setting `clearcoatNode` later to a node when it was null, or toggling `clearcoat` from 0, needs `needsUpdate = true`.
+A lobe is only compiled in if the classic value is `> 0` **or its node is set** (`useClearcoat`, `useSheen`, `useIridescence`, `useAnisotropy`, `useTransmission`, `useDispersion`, `useRetroreflection`, `useDiffuseRoughness`; read-only getters, they cannot be assigned). Setting `clearcoatNode` later to a node when it was null, or toggling `clearcoat` from 0, needs `needsUpdate = true`.
 
 | Slot | Type | Slot | Type |
 |---|---|---|---|
 | `clearcoatNode` | float | `iridescenceNode` | float |
 | `clearcoatRoughnessNode` | float | `iridescenceIORNode` | float |
 | `clearcoatNormalNode` | vec3 (view) | `iridescenceThicknessNode` | float (nm) |
-| `sheenNode` | vec3 (color) | `anisotropyNode` | vec2 (direction x strength) |
+| `sheenNode` | vec3 (color) | `anisotropyNode` | vec2 (tangent space: direction = anisotropy direction, length = strength 0..1) |
 | `sheenRoughnessNode` | float | `transmissionNode` | float |
 | `specularIntensityNode` | float | `thicknessNode` | float |
 | `specularColorNode` | vec3 | `attenuationDistanceNode` | float |
@@ -170,19 +171,19 @@ A lobe is only compiled in if the classic value is `> 0` **or its node is set** 
 
 | Slot | Type | Meaning |
 |---|---|---|
-| `sizeNode` (Points) | float or vec2 | point size in px (x DPR, attenuated by distance if `sizeAttenuation`); default `materialPointSize` |
+| `sizeNode` (instanced quads) | float or vec2 | point size in px (x DPR, attenuated by distance if `sizeAttenuation`); default `materialPointSize`. No effect on a `Points` object |
 | `scaleNode` | float or vec2 | extra scale on size (Points) or on sprite scale (Sprite: multiplies the object's world scale) |
 | `rotationNode` | float | rotation (radians) of the quad |
 | `positionNode` (Sprite/Points) | vec3 | for `Sprite` and instanced quads the *anchor* position (transformed by `modelViewMatrix`), not a vertex displacement; for `Points` it is the point position (default `positionLocal`) |
 | `sizeAttenuation` | boolean | getter/setter, setting recompiles |
 
-`Points` object: `PointsNodeMaterial` runs as sprite billboards (size from `sizeNode`). For a plain `Mesh`/`Sprite` with `count`, GPU-driven particles: `positionNode = positions.element(instanceIndex)`, `mesh.count = N`, `mesh.frustumCulled = false` (guide example).
+`Points` object: `WebGPURenderer` draws point primitives 1 px wide on both backends, so `sizeNode` and `size` do nothing there. For points larger than 1 px use instanced quads: `new THREE.Sprite( new THREE.PointsNodeMaterial( { positionNode } ) )` with `sprite.count = N` (`PointsNodeMaterial.js`). For a plain `Mesh`/`Sprite` with `count`, GPU-driven particles: `positionNode = positions.element(instanceIndex)`, `mesh.count = N`, `mesh.frustumCulled = false` (guide example).
 
 ### Line materials
 
 `LineDashedNodeMaterial` / `Line2NodeMaterial`: `offsetNode`, `dashScaleNode`, `dashSizeNode`, `gapSizeNode` (floats, fall back to material fields via `materialLineDashOffset/Scale/DashSize/GapSize`). Line2: `lineColorNode`, `materialLineWidth`; world units via `worldUnits`, `dashed`, `alphaToCoverage`.
 
-### VolumeNodeMaterial: `steps` (25), `offsetNode`, `scatteringNode`; used with `Box`/`Sphere` mesh, see `RaymarchingBox` (guide 79).
+### VolumeNodeMaterial: `steps` (25, taken by the longest ray through the bounding box), `offsetNode` (float, fraction of one step, for dithering), `scatteringNode` (`Fn(({ positionRay }) => density)`, `positionRay` in world space); r188 adds `scatteringEmissiveNode` (`Fn(({ positionRay }) => emitted light)`, works without lights) and `scatteringAnisotropyNode` (float -1..1, forward/backward scattering, ignored by rect area lights). Lit only by point, spot and rect area lights; directional, ambient and environment lighting are ignored. If `depthNode` is set it is read as the scene depth where the rays end. Used with `Box`/`Sphere` mesh, see `RaymarchingBox` (guide 79); examples `webgpu_volume_lighting`, `webgpu_volume_aurora`.
 
 ---
 
@@ -249,7 +250,7 @@ class GlowMaterial extends THREE.MeshStandardNodeMaterial {
     roughness.assign( roughness.mul( 0.5 ) );         // import { roughness } from 'three/tsl'; edit the evaluated value
   }
   setupOutput( builder, outputNode ) {
-    return super.setupOutput( builder, outputNode ).add( vec4( this._glow.mul( 0.1 ), 0 ) );
+    return super.setupOutput( builder, outputNode ).add( vec4( vec3( this._glow.mul( 0.1 ) ), 0 ) );
   }
 }
 ```
@@ -284,7 +285,7 @@ mesh.setColorAt(i, new THREE.Color());                  // instanceColor is mult
 mesh.count = 500;                                       // draw fewer instances at runtime (no recompile)
 ```
 
-- Per-instance random data: `range(min, max)` (attribute), `hash(instanceIndex.toFloat())` (hash takes a float seed); per-instance value from JS: `instancedBufferAttribute(attr)` or a custom `Node` with `updateType = NodeUpdateType.OBJECT` (see `webgpu_instance_uniform`: `update(frame){ this.uniformNode.value.copy(frame.object.color) }`, `setup(){ return this.uniformNode }`).
+- Per-instance random data: `range(min, max)` (attribute), `hash(instanceIndex)` (hash takes a uint seed; a float seed loses its fractional part); per-instance value from JS: `instancedBufferAttribute(attr)` or a custom `Node` with `updateType = NodeUpdateType.OBJECT` (see `webgpu_instance_uniform`: `update(frame){ this.uniformNode.value.copy(frame.object.color) }`, `setup(){ return this.uniformNode }`).
 - GPU-driven matrices: `Instance.js` reads the matrix from a storage buffer when `mesh.instanceMatrix.isStorageInstancedBufferAttribute`; otherwise from a UBO (`buffer(...)`, when the matrices fit the uniform limit) or an `InstancedInterleavedBuffer` attribute.
 - Manual: `instance(matricesAttr, colorsAttr?)` (r187 signature; the old `instance(count, matrix, color)` no longer exists) and `instancedMesh(mesh)` are the building blocks; the material calls `instancedMesh(object)` itself.
 - `BatchedMesh`: handled by `batch(object)`; per-geometry colors via `batchColor`, multiplied into `colorNode`; `batchIndirectIndex` available. Example: `webgpu_mesh_batch`.
@@ -297,11 +298,11 @@ mesh.count = 500;                                       // draw fewer instances 
 
 ## 9. Custom lighting models
 
-`THREE.LightingModel` (exported from `three/webgpu`): override `direct(lightData, builder)`, `indirect(builder)`, `directRectArea`, `ambientOcclusion`, `start`, `finish`. `lightData` includes `lightDirection`, `lightColor`, `lightNode`, `reflectedLight` (`directDiffuse`, `directSpecular`, `indirectDiffuse`, `indirectSpecular`). `builder.context` holds `irradiance`, `ambientOcclusion`, `reflectedLight`, `outgoingLight`.
+`THREE.LightingModel` (exported from `three/webgpu`): override `direct(lightData, builder)`, `indirect(builder)`, `directRectArea`, `ambientOcclusion`, `start`, `finish`; r188 adds `indirectRadiance(radianceAt, builder)` (called by ambient and hemisphere light nodes; `radianceAt(direction, roughness)` returns their radiance, used by the physical model to give those lights specular reflections) and `isRequired(lightsNode)` (default: skip the model when there are no lights). `lightData` includes `lightDirection`, `lightColor`, `lightNode`, `reflectedLight` (`directDiffuse`, `directSpecular`, `indirectDiffuse`, `indirectSpecular`). `builder.context` holds `irradiance`, `ambientOcclusion`, `reflectedLight`, `outgoingLight`.
 
 ```js
 import * as THREE from 'three/webgpu';
-import { Fn, normalView, diffuseColor, BRDF_Lambert } from 'three/tsl';
+import { Fn, normalView, diffuseColor, BRDF_Lambert, color } from 'three/tsl';
 
 class BandedLighting extends THREE.LightingModel {
   direct( { lightDirection, lightColor, reflectedLight } ) {
@@ -322,7 +323,7 @@ class BandedMaterial extends THREE.NodeMaterial {
 const m = new BandedMaterial(); m.colorNode = color( 0xff8844 );
 ```
 
-Also supported without subclassing (`webgpu_lights_custom`): `material.lightsNode = lights([a, b]).context({ lightingModel: new BandedLighting() })`. Model-level built-ins: `BasicLightingModel`, `PhongLightingModel(specular=true)`, `PhysicalLightingModel(clearcoat, sheen, iridescence, anisotropy, transmission, dispersion, retroreflection)`, `ToonLightingModel`, `VolumetricLightingModel`, `ShadowMaskModel`, `SSSLightingModel` (in MeshSSSNodeMaterial). `PhysicalLightingModel.prototype.indirectSpecular` can be monkey-patched (see `webgpu_postprocessing_ssr_denoise`).
+Also supported without subclassing (`webgpu_lights_custom`): `material.lightsNode = lights([a, b]).context({ lightingModel: new BandedLighting() })`. Model-level built-ins: `BasicLightingModel`, `PhongLightingModel(specular=true)`, `PhysicalLightingModel(clearcoat, sheen, iridescence, anisotropy, transmission, dispersion, retroreflection, diffuseRoughness)`, `ToonLightingModel`, `VolumetricLightingModel`, `ShadowMaskModel`, `SSSLightingModel` (in MeshSSSNodeMaterial). To feed screen-space reflections or GI into the lighting, do not patch `PhysicalLightingModel`: assign `builtinIndirectSpecularContext(vec4)` / `builtinIndirectDiffuseContext(vec4)` to `pass.contextNode` (r188; examples `webgpu_postprocessing_ssr_stochastic`, `webgpu_postprocessing_ssgi`). The example `webgpu_postprocessing_ssr_denoise` was removed in r188.
 
 ---
 
@@ -407,7 +408,7 @@ m.colorNode = vec3(uv(), 0.5);
 - Shared nodes: one node instance can sit in several materials; one `uniform` shared across them updates all. Same graph on two materials = one compiled program only if state also matches.
 - `NodeMaterialInstance` (r187, `three/webgpu`, renamed from `ProxyNodeMaterial`): `new THREE.NodeMaterialInstance( nodeMaterial )` reuses the base material's single shader build with its own property values; read per-instance values in the shared graph with `materialReference( 'myColor', 'color' )` and set `inst.myColor = new THREE.Color(...)`. Configure the base material first: node slots like `colorNode` are read-only on instances. Use it for many color/param variants without extra compiles.
 - Serialization: `material.toJSON()` writes `inputNodes` (slot -> node uuid) plus a `nodes` table; load with `THREE.NodeMaterialLoader` (materials only) or `THREE.NodeObjectLoader` (whole scenes) from `three/webgpu`; custom Node classes must be registered (`loader.nodes[Type] = Class`, `loader.nodeMaterials[Type] = Class`) and implement `serialize/deserialize`. `ObjectLoader`/`MaterialLoader` from `three` do not know node types.
-- Disposal: `material.dispose()` frees programs; `renderer.dispose()` is async in r187.
+- Disposal: `material.dispose()` frees programs; `renderer.dispose()` is async (returns a Promise).
 
 ---
 
@@ -472,7 +473,7 @@ const displaced = Fn(() => {
 })();
 const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.35 });
 m.positionNode = displaced;                  // vertex stage; sees the instanced/skinned position
-m.castShadowPositionNode = displaced;        // keep shadows matching the displacement
+m.castShadowPositionNode = displaced;        // optional: when null, the shadow pass already uses positionNode
 m.normalNode = normalFlat;                   // lighting from displaced geometry (faceted); smooth normals would need finite differences
 // geometry needs enough subdivisions (e.g. IcosahedronGeometry(1, 32)); set mesh.frustumCulled = false if displacement is large
 ```

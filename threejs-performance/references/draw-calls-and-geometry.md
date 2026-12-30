@@ -1,4 +1,4 @@
-# Draw Calls and Geometry (three.js r187)
+# Draw Calls and Geometry (three.js r188)
 
 ## When to read this
 
@@ -106,7 +106,7 @@ Rules of reading:
 
 ### 2.2 Inspector addon (WebGPURenderer)
 
-`examples/jsm/inspector/Inspector.js` extends `RendererInspector` (base: `InspectorBase`). It ships tabs for Performance, Memory, Timeline, Console, Settings, Viewer and Parameters, and enables GPU timestamp queries when the adapter supports `timestamp-query`.
+`examples/jsm/inspector/Inspector.js` extends `RendererInspector` (base: `InspectorBase`). It ships tabs for Performance, Memory, Timeline, Console, Settings, Viewer and Parameters, and times every render and compute call with a `GPUTimer` (r188) when the adapter supports `timestamp-query`.
 
 ```js
 import * as THREE from 'three/webgpu';
@@ -120,7 +120,7 @@ const gui = renderer.inspector.createParameters('Settings'); // lil-gui-like pan
 gui.add(mesh, 'count', 1, 100000, 1);
 ```
 
-Used in `webgpu_performance.html`, `webgpu_instance_mesh.html`. It is a dev tool: remove it from production builds (it adds UI and per-frame resolve work). Per-pass GPU timings and timestamp API are in `rendering-strategies.md` section on measuring.
+Used in `webgpu_performance.html`, `webgpu_instance_mesh.html`. It is a dev tool: remove it from production builds (it adds UI and per-frame resolve work). Per-pass GPU timings and the `GPUTimer` API are in `rendering-strategies.md` section on measuring.
 
 ---
 
@@ -222,7 +222,7 @@ geometry.setAttribute('aHeight', new THREE.InstancedBufferAttribute(heights, 1))
 WebGPURenderer / TSL (`three/tsl`):
 
 ```js
-import { instancedBufferAttribute, instancedDynamicBufferAttribute, attribute } from 'three/tsl';
+import { instancedBufferAttribute, instancedDynamicBufferAttribute, attribute, positionLocal, vec3 } from 'three/tsl';
 
 const heightAttr = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
 material.positionNode = positionLocal.add(vec3(0, instancedBufferAttribute(heightAttr), 0));
@@ -316,7 +316,7 @@ Geometry management:
 
 Instance management:
 
-- `addInstance(geometryId)` returns instance id (reuses ids freed by `deleteInstance`). Throws `Maximum item count reached` at capacity.
+- `addInstance(geometryId)` returns instance id (reuses the lowest id freed by `deleteInstance`; r188 keeps the free ids in a min-heap instead of sorting them on every add). Throws `Maximum item count reached` at capacity.
 - `deleteInstance(instanceId)`; `setMatrixAt` / `getMatrixAt(instanceId, target)`; `setColorAt` / `getColorAt` (`Color` or `Vector4` for alpha); `setVisibleAt` / `getVisibleAt`.
 - `validateInstanceId`, `validateGeometryId` throw on invalid/deleted ids.
 - Negatively scaled matrices are not supported (documented).
@@ -327,7 +327,7 @@ Culling and ordering:
 - `sortObjects` (default `true`): opaque sorted front-to-back, transparent back-to-front, per instance on CPU. For an opaque batch, front-to-back only buys early-z rejection; turn it off when the material is opaque and overdraw is low (buildings rarely stack in view), keep it on for transparent instances, where wrong order is visible.
 - `setCustomSort(fn)` / `customSort`: `fn(list, camera)` over items with a `z` field; `addons/utils/SortUtils.js` exports `radixSort` (expects unsigned 32-bit integer keys) as a ready-made fast sort.
 - Cost model: with both flags `false` and no visibility changes, `onBeforeRender` returns early (source: `if (!this._visibilityChanged && !this.perObjectFrustumCulled && !this.sortObjects) return;`). Otherwise there is an O(instances) loop per frame, per camera, and again for each shadow pass (`onBeforeShadow`). For 100k+ instances turn off what you do not need.
-- Raycasting is supported (`BatchedMesh.raycast`).
+- Raycasting is supported (`BatchedMesh.raycast`). Since r188 it tests the batch bounding sphere first, so a ray that misses the whole batch skips the per-instance loop.
 
 ### 5.2 Constraints
 
@@ -360,7 +360,7 @@ import { SceneOptimizer } from 'three/addons/utils/SceneOptimizer.js';
 
 const optimizer = new SceneOptimizer(scene, { debug: false });
 optimizer.toBatchedMesh();        // replaces compatible meshes with BatchedMesh instances
-// optimizer.toInstancingMesh();  // abstract, NOT implemented in r187
+// optimizer.toInstancingMesh();  // throws "not implemented yet" in r188
 ```
 
 How it works (read from source):
@@ -390,7 +390,7 @@ Rules (from `module-BufferGeometryUtils.md`):
 - `useGroups = true` adds one `geometry.groups` entry per source geometry so you can pass an array of materials (`new Mesh(merged, [matA, matB])`). Each group is still one draw call, so merging with groups reduces calls to the number of materials, not to one.
 - Per-part color without extra materials: add a `color` vertex attribute per part and use `material.vertexColors = true` (the manual does this for the globe: fill a `Uint8Array` of RGB per vertex, `new BufferAttribute(array, 3, true)`).
 - `mergeVertices(geometry, tolerance = 1e-4)` welds duplicate vertices into an indexed geometry: lowers vertex count and memory, enables smooth normals; but attributes must match within tolerance, so hard edges with different normals/UVs stay split.
-- Other helpers: `mergeAttributes`, `mergeGroups`, `toCreasedNormals(geometry, creaseAngle)`, `estimateBytesUsed(geometry)` (memory budgeting), `interleaveAttributes` / `deinterleaveGeometry`, `computeMikkTSpaceTangents(geometry, MikkTSpace, negateSign)` (needs `position`, `normal`, `uv`; de-indexes).
+- Other helpers: `mergeAttributes`, `mergeGroups`, `toCreasedNormals(geometry, creaseAngle, tolerance)` (`tolerance` added in r188, default `1e-4`), `estimateBytesUsed(geometry)` (memory budgeting), `interleaveAttributes` / `deinterleaveGeometry`, `computeMikkTSpaceTangents(geometry, MikkTSpace, negateSign)` (needs `position`, `normal`, `uv`; de-indexes).
 
 Tradeoffs:
 
@@ -470,13 +470,15 @@ for (let i = 0; i < 3; i++) {
 scene.add(lod);
 ```
 
-API (`LOD.md`): `addLevel(object, distance = 0, hysteresis = 0)`, `levels` (array of `{object, distance, hysteresis}`), `getCurrentLevel()`, `getObjectForDistance(distance)`, `removeLevel(distance)`, `autoUpdate` (default `true`: the renderer calls `update(camera)` each frame), `update(camera)`.
+API (`LOD.md`): `addLevel(object, distance = 0, hysteresis = 0)`, `levels` (array of `{object, distance, hysteresis}`), `getCurrentLevel()`, `getObjectForDistance(distance)`, `removeLevel(distance)`, `autoUpdate` (default `true`: the renderer calls `update(camera)` each frame), `update(camera)`, `transition` (r188, default `false`), `getTransitionProgress()` (r188).
 
 - Hysteresis: threshold as a fraction of distance so objects near a boundary do not flicker between levels as the camera jitters.
+- Crossfade (r188): with `lod.transition = true` the `hysteresis` of a level becomes the band before its distance in which it fades in while the previous level fades out; `lod.getTransitionProgress()` reports 0 to 1. Both levels are visible and drawn inside the band, so keep it narrow when the near level is heavy. The materials do the blend with TSL nodes from `three/tsl`: `material.maskNode = lodDither()` (screen-door mask without blending; the masks of the two levels are complementary, so each pixel is drawn by one of them) or `material.opacityNode = lodTransition` (opacity; the two levels add up to 1). Both are node-material features. `WebGLRenderer` has no code for the transition, so classic materials show both levels unblended in the band. Example: `webgpu_lod_transition.html`.
 - `autoUpdate = false` and call `lod.update(camera)` yourself at a lower rate (every few frames, or only when the camera moved) when you have hundreds of LODs; the update computes distance per LOD per frame.
 - Sharing materials across levels keeps the program count and uniform uploads low. Each level is a separate mesh: with N LOD objects you still pay N draw calls.
 - `LOD.raycast` overrides `Object3D.raycast` (see `LOD.md`).
 - With instancing: a single `InstancedMesh` cannot switch geometry per instance. Options: (a) one `InstancedMesh` per level and each frame partition instances by distance into the three buffers (write matrices into the right mesh, set each `mesh.count`); (b) `BatchedMesh` with `setGeometryIdAt` per instance (section 5.3). Option (a) costs a per-frame CPU loop over all instances; use a spatial grid so you only re-bucket chunks whose distance band changed.
+- Impostors (r188 addons, WebGPURenderer only, marked experimental): `new ImpostorAtlas(object)` (`three/addons/utils/ImpostorAtlas.js`) bakes views of the object around its y axis into albedo and normal atlases before it is first drawn; `new Impostor(atlas)` (`three/addons/objects/Impostor.js`) is a camera-facing card that draws them. Use it as the far level: `lod.addLevel(new Impostor(atlas), 150)`. Many impostors share one atlas and its material, so a far object costs two triangles instead of its full mesh. `atlas.tileWidth` (default 128) and `atlas.azimuths` (default 8) trade atlas memory against quality. Example: `webgpu_impostors.html`.
 - Level generation: `SimplifyModifier` at build time (section 11), or authored LODs / meshopt in glTF. `webgl_lod.html` and `webgl_loader_gltf_progressive_lod.html` (progressive LOD loading for textures/geometry) are the reference examples.
 
 Rule of thumb for level distances: switch when a level's triangles would cover roughly one pixel per triangle or less on screen; choose by screen-space size, not by raw distance, if the camera FOV or resolution varies.
@@ -509,7 +511,7 @@ Coarse broad-phase structures (when you do your own culling/collision):
 Vertex/triangle count matters for vertex shader cost, skinning/morphing cost, shadow passes (casters are drawn again per shadow light) and memory.
 
 - Build-time simplification: glTF tooling (gltf-transform / gltfpack with meshopt simplification) is the production route; not part of three.js.
-- `SimplifyModifier` (`three/addons/modifiers/SimplifyModifier.js`): meshoptimizer-based; `modify(geometry, count)` is async in r187 and returns a new geometry; `count` is the approximate number of vertices to REMOVE (not to keep).
+- `SimplifyModifier` (`three/addons/modifiers/SimplifyModifier.js`): meshoptimizer-based; `modify(geometry, count)` is async in r188 and returns a new geometry; `count` is the approximate number of vertices to REMOVE (not to keep).
   ```js
   import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
   const modifier = new SimplifyModifier();
@@ -518,7 +520,7 @@ Vertex/triangle count matters for vertex shader cost, skinning/morphing cost, sh
   ```
   Use for automatic LOD generation at load/build time, not per frame; expect UV/normal seams to degrade.
 - Compression for download/memory: Draco (`DRACOLoader`: `setDecoderPath`, `setWorkerLimit`) and meshopt (`GLTFLoader.setMeshoptDecoder`) reduce download size and, for meshopt, can be GPU-friendly quantized data. Both decode on load; they do not change the in-GPU vertex count. Examples `webgl_loader_gltf_compressed.html`, `webgpu_loader_gltf_compressed.html`.
-- Attribute quantization: `GeometryCompressionUtils` (`three/addons/utils/GeometryCompressionUtils.js`): `compressNormals(geometry, 'DEFAULT' | 'OCT1Byte' | 'OCT2Byte' | 'ANGLES')`, `compressPositions(geometry)`, `compressUvs(geometry)`. Lowers vertex memory and bandwidth; materials may need the matching decode support. Verify visually. Also `Float16BufferAttribute` for half-float data.
+- Attribute quantization: `GeometryCompressionUtils` (`three/addons/utils/GeometryCompressionUtils.js`): `compressNormals(geometry, 'DEFAULT' | 'OCT1Byte' | 'OCT2Byte' | 'ANGLES')`, `compressPositions(geometry)`, `compressUvs(geometry)`. Lowers vertex memory and bandwidth; materials may need the matching decode support. Verify visually. Also `Float16BufferAttribute` for half-float data (stored in a `Float16Array` since r188; where the browser lacks `Float16Array` it falls back to `Float32Array` and saves nothing).
 - Index and share: `mergeVertices` to index soup geometry; remove unused attributes (`geometry.deleteAttribute('uv1')`); `estimateBytesUsed(geometry)` to audit.
 - Normal maps instead of geometry: bake detail into normal maps and keep low-poly meshes.
 - Avoid very small triangles: tiny triangles waste GPU quad shading efficiency (rule of thumb: when most triangles cover under about 8 to 16 pixels, vertex/rasterization overhead dominates).
@@ -551,12 +553,12 @@ scene.matrixWorldAutoUpdate = false;   // renderer skips scene.updateMatrixWorld
 scene.updateMatrixWorld(true);
 ```
 
-`WebGLRenderer.render` and `Renderer` both check `scene.matrixWorldAutoUpdate === true` before calling `scene.updateMatrixWorld()`; cameras without a parent check their own `matrixWorldAutoUpdate`. Use this for mostly static worlds (call once after edits), or to update only dynamic sub-trees by calling `dynamicGroup.updateMatrixWorld()` yourself. `Object3D.DEFAULT_MATRIX_AUTO_UPDATE` and `DEFAULT_MATRIX_WORLD_AUTO_UPDATE` change defaults for new objects.
+`WebGLRenderer.render` and `Renderer` both check `scene.matrixWorldAutoUpdate === true` before calling `scene.updateMatrixWorld()`; cameras without a parent check their own `matrixWorldAutoUpdate`. Use this for mostly static worlds (call once after edits), or to update only dynamic sub-trees by calling `dynamicGroup.updateMatrixWorld()` yourself. `Object3D.DEFAULT_MATRIX_AUTO_UPDATE` and `DEFAULT_MATRIX_WORLD_AUTO_UPDATE` are deprecated since r188 (they still work but log a warning): set `matrixAutoUpdate` / `matrixWorldAutoUpdate` to `false` on the objects themselves.
 
 Other matrix costs:
 
 - Deep hierarchies multiply cost; flatten wherever you do not need parenting (the manual: "the more nodes we add to a scene graph the slower it gets").
-- `Object3D.static` is relevant to WebGPURenderer only (the docs: renderer can skip state checks for objects that will not change, including geometry and material). `webgpu_performance.html` toggles `child.static` on every mesh via the Inspector.
+- `Object3D.static` is relevant to WebGPURenderer only (the docs: renderer can skip state checks for objects that will not change after the first render, including world transform, geometry and material). `webgpu_performance.html` toggles `child.static` on every mesh via the Inspector.
 - Avoid `getWorldPosition()` etc. allocations: pass a reusable target vector (`obj.getWorldPosition(_v)`), see `textures-and-memory.md`.
 - `updateWorldMatrix(updateParents, updateChildren)` updates a single branch cheaply when you need a world matrix mid-frame (as in the manual's helper chain).
 
@@ -601,9 +603,10 @@ WebGPURenderer:
 
 ```js
 await renderer.init();
-await renderer.compileAsync(scene, camera, null, (progress) => {});  // 4th arg: onProgress
-await renderer.compileComputeAsync(computeNode);                      // pipelines for compute
-// Renderer.compile() is an alias of compileAsync in r187
+await renderer.compileAsync(scene, camera, null, (event) => {});     // 4th arg: onProgress (ProgressEvent: loaded, total)
+await renderer.compileComputeAsync(computeNode);                      // pipelines for compute; 2nd arg: onProgress
+// Renderer.compile() is an alias of compileAsync in r188
+// r189 (upcoming) moves onProgress into an `options` parameter: re-check these calls when you upgrade
 ```
 
 Notes:
@@ -631,13 +634,13 @@ Notes:
 
 API pages (relative to the repo root of the threejs skill):
 
-- `../threejs/references/api/InstancedMesh.md`, `InstancedBufferAttribute.md`, `InstancedBufferGeometry.md`, `BatchedMesh.md`, `SceneOptimizer.md`, `LOD.md`
+- `../threejs/references/api/InstancedMesh.md`, `InstancedBufferAttribute.md`, `InstancedBufferGeometry.md`, `BatchedMesh.md`, `SceneOptimizer.md`, `LOD.md`, `Impostor.md`, `ImpostorAtlas.md`
 - `../threejs/references/api/Mesh.md` (`count`), `BufferAttribute.md` (`usage`, `addUpdateRange`, `clearUpdateRanges`), `BufferGeometry.md` (`setDrawRange`, `computeBoundingSphere`, `groups`)
 - `../threejs/references/api/Object3D.md` (`frustumCulled`, `matrixAutoUpdate`, `matrixWorldAutoUpdate`, `renderOrder`, `visible`, `layers`, `static`), `Scene.md`, `Layers.md`, `Frustum.md`, `Sphere.md`, `Box3.md`, `OBB.md`, `Octree.md`
 - `../threejs/references/api/module-BufferGeometryUtils.md`, `module-GeometryCompressionUtils.md`, `SimplifyModifier.md`, `module-SortUtils.md`, `WorkerPool.md`, `BundleGroup.md`
 - `../threejs/references/api/WebGLRenderer.md` (`info`, `sortObjects`, `compile`, `compileAsync`, `setOpaqueSort`), `Renderer.md` (WebGPU: `compileAsync`, `compileComputeAsync`, `isOccluded`), `Info.md`, `InspectorBase.md`, `Material.md` (`forceSinglePass`, `needsUpdate`)
 
-Examples (three.js r187 `examples/`): `webgl_performance.html`, `webgl_instancing_performance.html`, `webgl_instancing_dynamic.html`, `webgl_instancing_raycast.html`, `webgl_instancing_morph.html`, `webgl_mesh_batch.html`, `webgpu_mesh_batch.html`, `webgl_batch_lod_bvh.html`, `webgpu_instance_mesh.html`, `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgl_lod.html`, `webgl_loader_gltf_progressive_lod.html`, `webgl_buffergeometry_instancing.html`.
+Examples (three.js r188 `examples/`): `webgl_performance.html`, `webgl_instancing_performance.html`, `webgl_instancing_dynamic.html`, `webgl_instancing_raycast.html`, `webgl_instancing_morph.html`, `webgl_mesh_batch.html`, `webgpu_mesh_batch.html`, `webgl_batch_lod_bvh.html`, `webgpu_instance_mesh.html`, `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgl_lod.html`, `webgpu_lod_transition.html`, `webgpu_impostors.html`, `webgl_loader_gltf_progressive_lod.html`, `webgl_buffergeometry_instancing.html`.
 
 Official manual: https://threejs.org/manual/en/optimize-lots-of-objects, https://threejs.org/manual/en/optimize-lots-of-objects-animated, https://threejs.org/manual/en/how-to-update-things, https://threejs.org/manual/en/how-to-dispose-of-objects
 

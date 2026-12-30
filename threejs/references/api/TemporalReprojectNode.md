@@ -43,9 +43,13 @@ When `true`, resolve output is copied into the internal history buffer each fram
 
 ## Methods
 
-### .setHistoryTexture( source : Object  | Texture )
+### .getFrameWeightNode() : PassTextureNode
 
-Supplies an external history source (e.g. a RecurrentDenoiseNode or its texture). Only used when TemporalReprojectNode#accumulate is `false`.
+Returns the frame weight of the resolved history, `1 / frame count`.   **Returns:** The frame weight.
+
+### .setHistoryTexture( source : RecurrentDenoiseNode )
+
+Supplies an external history source (e.g. a RecurrentDenoiseNode) whose render target holds the color with coverage and the frame weight like this node's output. Only used when TemporalReprojectNode#accumulate is `false`.
 
  | **source**   | |
 

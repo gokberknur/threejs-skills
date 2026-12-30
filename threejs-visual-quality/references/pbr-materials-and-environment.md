@@ -1,4 +1,4 @@
-# PBR materials, environment lighting, studio lighting (three.js r187)
+# PBR materials, environment lighting, studio lighting (three.js r188)
 
 ## When to read this
 Materials look plastic/flat/CG, glass looks fake, metals look black, product shots lack depth, or you need a lighting recipe (HDRI + key light, 3-point area lights, sun + sky) and complete starter scenes. Pair with `color-and-tone-mapping.md` (mandatory) and `shadows-and-antialiasing.md`.
@@ -20,7 +20,7 @@ Materials look plastic/flat/CG, glass looks fake, metals look black, product sho
 14. See also
 
 ## 1. What makes PBR convincing
-PBR convincing = energy-correct materials x **a rich environment** x tone mapping. 80% of "CG look" is missing reflections: every material (even rough) reflects the environment; a metal with no env map is black because metals have no diffuse.
+PBR convincing = energy-correct materials x **a rich environment** x tone mapping. 80% of "CG look" is missing reflections: every material (even rough) reflects the environment; a metal with no env map is black because metals have no diffuse (since r188 an `AmbientLight`/`HemisphereLight` also reflects on it, so it is no longer black, but that is no substitute for an environment).
 1. Always provide `scene.environment` (HDRI or `RoomEnvironment`). Physical docs: "For best results, always specify an environment map" with `MeshPhysicalMaterial`.
 2. Vary roughness spatially (roughnessMap, noise, edge wear). Uniform roughness reads as plastic.
 3. Bevel edges (even 0.5-2 mm): highlights on edges sell scale. Sharp CAD edges look fake.
@@ -45,18 +45,18 @@ PBR convincing = energy-correct materials x **a rich environment** x tone mappin
 Default `MeshStandardMaterial`: `roughness = 1`, `metalness = 0`, `envMapIntensity = 1`, `normalScale = (1,1)`, `aoMapIntensity = 1`.
 
 ## 3. Texture set and quality
-- Maps: albedo (sRGB), normal (NoColorSpace; OpenGL +Y convention for glTF; flip `normalScale.y = -1` for DirectX maps), roughness+metalness packed (glTF: G=roughness, B=metalness; three reads `roughnessMap` from G, `metalnessMap` from B, `aoMap` from R, so one ORM image can be assigned to all three), AO (needs `uv1`/`aoMap` channel; baked occlusion only affects indirect/env light, not direct lights), emissive (sRGB).
+- Maps: albedo (sRGB), normal (NoColorSpace; OpenGL +Y convention for glTF; flip `normalScale.y = -1` for DirectX maps), roughness+metalness packed (glTF: G=roughness, B=metalness; three reads `roughnessMap` from G, `metalnessMap` from B, `aoMap` from R, so one ORM image can be assigned to all three), AO (needs `uv1`/`aoMap` channel; baked occlusion only affects indirect/env light, not direct lights; since r188 Standard/Physical use multi-bounce AO, which weakens occlusion on bright and metallic surfaces: darken or re-bake the map, never raise `aoMapIntensity` above 1, its range is [0,1]), emissive (sRGB).
 - `texture.anisotropy = renderer.capabilities.getMaxAnisotropy()` (WebGPU: `renderer.getMaxAnisotropy()`): 8-16 on floors and any surface seen at grazing angles; kills smeared textures. Cheap on modern GPUs.
 - Keep mipmaps (default `LinearMipmapLinearFilter`, `generateMipmaps = true`); never use `LinearFilter` min filter on detailed textures (shimmer).
 - Normal map mips + roughness = **specular antialiasing**: filtered normals flatten and the highlight should widen. Author roughness with the normal in mind (Toksvig); avoid roughness < 0.05 on high-frequency normals (sparkle).
 - KTX2 (Basis): UASTC for normal maps/data (quality, ~4x smaller than PNG VRAM 8 bit/px), ETC1S for albedo (smallest). 
 ```js
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-const ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer); // WebGPURenderer: await detectSupportAsync(renderer)
+const ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer); // WebGPURenderer: same call, after await renderer.init()
 gltfLoader.setKTX2Loader(ktx2);
 ```
 - Max 2048 for most props, 4096 hero assets. Power-of-two not required in WebGL2/WebGPU but mipmaps are cheaper.
-- Lightmaps: `material.lightMap` + `lightMapIntensity` (uses `uv1`), baked AO in `aoMap`. `ProgressiveLightMap` (WebGL: `three/addons/misc/ProgressiveLightMap.js`, WebGPU: `ProgressiveLightMapGPU.js`) accumulates baked shadows at runtime.
+- Lightmaps: `material.lightMap` + `lightMapIntensity` (uses `uv1`), baked AO in `aoMap`. `ProgressiveLightMap` (`three/addons/misc/ProgressiveLightMapGPU.js`, `WebGPURenderer` only; the WebGL `ProgressiveLightMap.js` was removed in r188) accumulates baked shadows at runtime (example `webgpu_baking_shadowmap`).
 
 ## 4. MeshPhysicalMaterial (extends MeshStandardMaterial)
 Cost: higher per-pixel cost; each feature adds shader work only when enabled (most default off). Transmission adds an extra scene render.
@@ -103,7 +103,7 @@ m.thicknessAttenuationNode = uniform(0.8);
 m.thicknessPowerNode = uniform(2.0);
 m.thicknessScaleNode = uniform(16.0);
 ```
-Screen-space SSS post effect: `sss(depthNode, camera, mainLight)` from `three/addons/tsl/display/SSSNode.js` (example `webgpu_postprocessing_sss`). WebGL: `SubsurfaceScatteringShader` (`module-SubsurfaceScatteringShader.md`) as a `ShaderMaterial` shader; cheap fake alternative: `MeshPhysicalMaterial` with `sheen`, slightly red `sheenColor`, and `transmission` low + `thickness`.
+Screen-space SSS post effect: `sss(depthNode, camera, mainLight)` from `three/addons/tsl/display/SSSNode.js` (example `webgpu_postprocessing_sss`). WebGL: `SubsurfaceScatteringShader` was removed in r188 and has no replacement on `WebGLRenderer`; cheap fake alternative: `MeshPhysicalMaterial` with `sheen`, slightly red `sheenColor`, and `transmission` low + `thickness`.
 
 ## 6. Environment lighting
 Image-based lighting (IBL) is the single biggest realism lever. Equirect HDR is prefiltered into a PMREM (GGX-convolved mip chain: sharp mip for roughness 0, blurred for roughness 1).
@@ -130,12 +130,12 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // sig
 ```
 Methods: `fromEquirectangular(tex, renderTarget)`, `fromCubemap(cube, renderTarget)`, `fromScene(scene, sigma=0, near=0.1, far=100, options)`, `compileEquirectangularShader()`, `dispose()`. `fromScene` also works for a custom light-box built from emissive planes (softbox studio) or a `Sky` mesh (sect. 8).
 
-Intensity semantics (r187 `WebGLRenderer`): if `material.envMap === null` and `scene.environment !== null`, **`scene.environmentIntensity` is used and `material.envMapIntensity` is ignored**. `material.envMapIntensity` only applies when you assign `material.envMap` yourself. Same for rotation: `scene.environmentRotation` vs `material.envMapRotation`.
+Intensity semantics (r188 `WebGLRenderer`): if `material.envMap === null` and `scene.environment !== null`, **`scene.environmentIntensity` is used and `material.envMapIntensity` is ignored**. `material.envMapIntensity` only applies when you assign `material.envMap` yourself. Same for rotation: `scene.environmentRotation` vs `material.envMapRotation`.
 - Override per material: `mat.envMap = otherPmremTexture; mat.envMapIntensity = 2;` (e.g. a dedicated reflection env for a chrome ball, or a CubeCamera render for a dynamic mirror).
 - HDRI exposure: indoor/studio HDRIs 1-3 intensity needs no light; outdoor sun HDRIs are very bright; use `renderer.toneMappingExposure` 0.3-0.8 or `environmentIntensity` 0.3-0.6 when adding a DirectionalLight for shadows.
 - Env maps give no shadows. Add one `DirectionalLight` matching the brightest spot of the HDRI (same azimuth/elevation; flip rotation if you rotate the env) to get coherent shadows. Intensity: ~1-3 for studio fill, 3-5 for sun alongside environmentIntensity ~0.5.
 - Box-projected / local reflections: `webgpu_materials_envmaps_bpcem`.
-- WebGPU only: `ImportanceSampledEnvironment` (`three/addons/tsl/display/ImportanceSampledEnvironment.js`, ctor `(importanceSampling:boolean)`, builds luminance CDF via `EnvMapCDFGenerator`; methods `sampleEnvironmentBRDF`, `sampleEnvironmentMIS`, `sampleReflect`) feeds screen-space reflection misses; use via `ssr` node (`envImportanceSampling`, `setEnvMap(hdr)`, `environmentIntensity` default pi).
+- `ImportanceSampledEnvironment` and `EnvMapCDFGenerator` were removed in r188, with the `ssr` node members `envImportanceSampling`, `setEnvMap()` and `environmentIntensity`. SSR misses are now filled by the material's own environment through `builtinIndirectSpecularContext()` (post file).
 - Ground-projected HDRI (kills the "floating" floor):
 ```js
 import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js';
@@ -145,22 +145,22 @@ scene.add(sky); scene.environment = env;        // keep scene.background null
 ```
 WebGPU: `getGroundProjectedNormal` from `three/addons/tsl/utils/GroundedSkybox.js` (example `webgpu_materials_envmaps_groundprojected`). Keep models within ~height*0.3 of the origin; scale the model so the horizon looks right.
 
-Global illumination (indirect bounce): `LightProbe` (single SH, `LightProbeGenerator`), `LightProbeGrid` (WebGPU: `three/addons/lighting/LightProbeGrid.js`, ctor `(w,h,d,wProbes,hProbes,dProbes)`, `await probes.bake(renderer, scene, options)`, `priority` for overlapping grids (r187; `falloff` removed); WebGL: `LightProbeGridWebGL.js`; helper `LightProbeGridHelper`). It is a Light: add to scene, position-dependent diffuse GI for static interiors (examples `webgpu_lightprobes`, `webgl_lightprobes`, `webgl_lightprobes_sponza`). Realtime GI: SSGI node (post file), `VXGI` (`three/addons/lighting/vxgi/VXGINode.js`, example `webgpu_vxgi`, heavy).
+Global illumination (indirect bounce): `LightProbe` is deprecated in r188 and no longer lights anything (`LightProbeGenerator` returns an empty probe, `LightProbeHelper` renders nothing); use `scene.environment` or a `LightProbeGrid` (a 1x1x1 grid matches the old probe but only lights surfaces inside its bounds). `LightProbeGrid` (WebGPU: `three/addons/lighting/LightProbeGrid.js`, ctor `(w,h,d,wProbes,hProbes,dProbes)`, `await probes.bake(renderer, scene, options)`, `priority` for overlapping grids (r187; `falloff` removed); WebGL: `LightProbeGridWebGL.js`; helper `LightProbeGridHelper`). It is a Light: add to scene, position-dependent diffuse GI for static interiors (examples `webgpu_lightprobes`, `webgl_lightprobes`, `webgl_lightprobes_sponza`; `webgpu_baking_lightprobes` bakes a grid with `LightProbeGridVoxelBaker`). Realtime GI: SSGI node (post file), `VXGI` (`three/addons/lighting/vxgi/VXGINode.js`, example `webgpu_vxgi`, heavy).
 
 ## 7. Background vs environment
 - `scene.environment` lights objects; `scene.background` is just what the camera sees. They can differ: dark/blurred/solid background with a bright studio env.
 - Product shots: `scene.background = color` (or CSS gradient behind a transparent canvas: `new WebGLRenderer({alpha:true})`) + HDR env for reflections. A sharp HDRI background behind a product competes with it; use `backgroundBlurriness 0.3-0.8` (0-1, only for env-map backgrounds) and `backgroundIntensity 0.5-1`.
-- WebGPU: `scene.backgroundNode = screenUV.distance(0.5).remap(0,0.5).mix(color(0x888877), color(0x776666))` (vignette gradient, example `webgpu_postprocessing_ssr`). `scene.fogNode = fog(color, factor)` (see post file) also works.
+- WebGPU: `scene.backgroundNode = screenUV.distance(0.5).remap(0,0.5).mix(color(0x888877), color(0x776666))` (vignette gradient, example `webgpu_postprocessing_ssr_mirror`). `scene.fogNode = fog(color, factor)` (see post file) also works.
 
 ## 8. Light units and sun + sky coherence
-- Physical units are always on (the old `physicallyCorrectLights`/`useLegacyLights` flags are gone). `PointLight`/`SpotLight` intensity = candela, `.power` = lumens; default `decay = 2` (inverse square) so intensities are large: a PointLight 3 m from a subject needs ~20-200 cd (manual uses 150). `DirectionalLight` is in lux-like units: 2-5 is a sunlit look in examples (e.g. 3). `AmbientLight`/`HemisphereLight` 0.3-1.5 (prefer HDR env instead).
+- Physical units are always on (the old `physicallyCorrectLights`/`useLegacyLights` flags are gone). `PointLight`/`SpotLight` intensity = candela, `.power` = lumens; default `decay = 2` (inverse square) so intensities are large: a PointLight 3 m from a subject needs ~20-200 cd (manual uses 150). `DirectionalLight` is in lux-like units: 2-5 is a sunlit look in examples (e.g. 3). `AmbientLight`/`HemisphereLight` 0.3-1.5 (prefer HDR env instead). Since r188 both also add specular reflections on `MeshStandardMaterial`/`MeshPhysicalMaterial`: without an env map metals are no longer black and rough surfaces brighten at grazing angles; with an env map the fill now reflects too, so lower its `intensity`.
 - Light color temperature: key warm ~ #FFE8D0, sky fill cool ~ #B8D4FF; slight complementary tint = depth.
 - Sun + procedural sky (WebGL), shared sun vector for light, sky and env:
 ```js
 import { Sky } from 'three/addons/objects/Sky.js';
 const sky = new Sky(); sky.scale.setScalar(450000); scene.add(sky);
-const u = sky.material.uniforms;               // turbidity, rayleigh, mieCoefficient, mieDirectionalG, sunPosition, cloudCoverage, cloudDensity, cloudElevation, showSunDisc, time
-u.turbidity.value = 10; u.rayleigh.value = 3; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.7;
+const u = sky.material.uniforms;               // rayleigh, mieCoefficient, mieDirectionalG, sunPosition, sunSize, cloudCoverage, cloudDensity, cloudElevation, showSunDisc, time; r188 adds mieDirectionalGSpread, mieColor, mieAlbedo, absorptionScale, absorptionColor
+u.rayleigh.value = 3; u.mieCoefficient.value = 0.025; u.mieDirectionalG.value = 0.7;   // turbidity is deprecated in r188 (warns when set): multiply mieCoefficient by turbidity / 2
 const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
 u.sunPosition.value.copy(sun);
 dirLight.position.copy(sun).multiplyScalar(100);
@@ -168,7 +168,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 // bake sky into env for reflections/IBL
 const rt = new THREE.PMREMGenerator(renderer).fromScene(skyOnlyScene); scene.environment = rt.texture; // re-run when sun moves
 ```
-WebGPU: `SkyMesh` from `three/addons/objects/SkyMesh.js` with `sky.turbidity.value`, `rayleigh`, `mieCoefficient`, `mieDirectionalG`, `sunPosition.value`, `cloudCoverage/Density/Elevation/Scale/Speed`, `showSunDisc.value = false` (let the light be the sun). Use `SunLight` (`three/addons/lights/SunLight.js`, `SunLight.registerNode(SunLightNode)` for WebGPU, r187+) for large-scene 2-cascade shadows (see shadows file).
+WebGPU: `SkyMesh` from `three/addons/objects/SkyMesh.js` with `sky.rayleigh.value`, `mieCoefficient`, `mieDirectionalG`, `sunPosition.value`, `cloudCoverage/Density/Elevation/Scale/Speed`, `showSunDisc.value = false` (let the light be the sun). r188: `turbidity` is deprecated (fold it into `mieCoefficient`), new uniforms `sunSize`, `mieDirectionalGSpread`, `mieColor`, `mieAlbedo`, `absorptionScale`, `absorptionColor`; `sky.skyNode`, or `sky(directionNode)` from the same file, samples the sky by direction, e.g. to render an environment map; `Sky` and `SkyMesh` have `dispose()`. Use `SunLight` (`three/addons/lights/SunLight.js`, `SunLight.registerNode(SunLightNode)` for WebGPU, r187+) for large-scene 2-cascade shadows (see shadows file).
 - Elevation drives color: low sun (< 10 deg) = warm light color + fog; midday = near white. Lerp `light.color` and `light.intensity` with elevation (example `webgpu_lights_sunlight`: `intensity = 3 + daylight*2`, `daylight = min(1, elev/30)`).
 
 ## 9. Studio lighting
@@ -226,10 +226,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -265,15 +261,11 @@ const gltf = await new GLTFLoader().loadAsync('product.glb');
 gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material.envMapIntensity = 1; } });
 scene.add(gltf.scene);
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.output = GTAOPass.OUTPUT.Default; composer.addPass(gtao);
-composer.addPass(new OutputPass());
-renderer.setAnimationLoop(() => { controls.update(); composer.render(); });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 ```
-(`material.envMapIntensity` is ignored here because the env comes from `scene.environment`; use `scene.environmentIntensity`.) For MSAA with the composer, pass `new EffectComposer(renderer, new THREE.WebGLRenderTarget(w*pr, h*pr, { type: THREE.HalfFloatType, samples: 4 }))`, or drop the composer and use `renderer.setEffects`.
+(`material.envMapIntensity` is ignored here because the env comes from `scene.environment`; use `scene.environmentIntensity`.) No screen-space AO here: `GTAOPass`, `SSAOPass` and `SAOPass` were removed in r188 and `WebGLRenderer` has no AO pass. Ground the product with the shadow catcher, a contact shadow (shadows file) and a baked `aoMap`, or use the WebGPU version below (`WebGPURenderer` falls back to a WebGL 2 backend without WebGPU; `forceWebGL: true` forces it). If you add an `EffectComposer` (bloom, DoF), get MSAA with `new EffectComposer(renderer, new THREE.WebGLRenderTarget(w*pr, h*pr, { type: THREE.HalfFloatType, samples: 4 }))`, or use `renderer.setEffects`.
 
 WebGPU:
 ```js
@@ -283,7 +275,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const renderer = new THREE.WebGPURenderer({ antialias: true });
+const renderer = new THREE.WebGPURenderer();   // no antialias: TRAA does the AA, and its depth copy fails on MSAA pass targets
 await renderer.init();
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
@@ -291,12 +283,13 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const rp = new THREE.RenderPipeline(renderer);
-const pre = pass(scene, camera);
+const pre = pass(scene, camera, { type: THREE.UnsignedByteType });   // 8-bit normals (the `type` option is new in r188)
 pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
-pre.getTexture('output').type = THREE.UnsignedByteType;
+pre.getTexture('velocity').type = THREE.HalfFloatType;                 // attachments copy the 8-bit type, velocity needs half floats
 const preNormal = sample(uv => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
 const preDepth = pre.getTextureNode('depth');
 const aoNode = ao(preDepth, preNormal, camera); aoNode.resolutionScale = 0.5;
+aoNode.scale.value = 1.5; aoNode.useTemporalFiltering = true;          // r188 multi-bounce AO is weaker: scale > 1; temporal noise is resolved by TRAA
 const main = pass(scene, camera);
 main.contextNode = builtinAOContext(aoNode.getTextureNode().sample(screenUV).r); // AO applied to indirect light only
 rp.outputNode = traa(main, preDepth, pre.getTextureNode('velocity'), camera);    // TAA replaces MSAA
@@ -322,7 +315,7 @@ scene.add(sunLight);
 const env = new THREE.PMREMGenerator(renderer).fromScene(skyOnly); scene.environment = env.texture; scene.environmentIntensity = 0.6;
 // ground: large MeshStandardMaterial plane with tiled albedo+normal, anisotropy 16, receiveShadow
 ```
-(`skyOnly` is a scene holding a second `Sky` with the same uniforms; render the sky into PMREM that way, as `webgpu_lights_sunlight` does with `sceneEnv`.) Add `HemisphereLight(0xbcd7ff, 0x8a7f6a, 0.4)` only if env is off; glass facades: `MeshPhysicalMaterial({transmission:1, roughness:0.03, thickness:0.05, ior:1.5})` or cheaper `transparent` + `envMapIntensity` boost with `Reflector`/env. Add post: GTAO + bloom + OutputPass (see post file). Fine mapped details: `normalMap` bricks, `aoMap`, anisotropy 16.
+(`skyOnly` is a scene holding a second `Sky` with the same uniforms; render the sky into PMREM that way, as `webgpu_lights_sunlight` does with `sceneEnv`.) Add `HemisphereLight(0xbcd7ff, 0x8a7f6a, 0.4)` only if env is off; glass facades: `MeshPhysicalMaterial({transmission:1, roughness:0.03, thickness:0.05, ior:1.5})` or cheaper `transparent` + `envMapIntensity` boost with `Reflector`/env. Add post: bloom + OutputPass (see post file; the WebGL AO passes were removed in r188). Fine mapped details: `normalMap` bricks, `aoMap`, anisotropy 16.
 
 WebGPU:
 ```js
@@ -335,7 +328,7 @@ SunLight.registerNode(SunLightNode);   // register before use (r187; was rendere
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
 renderer.shadowMap.enabled = true;
 await renderer.init();
-const sky = new SkyMesh(); sky.scale.setScalar(9000); sky.turbidity.value = 3; sky.rayleigh.value = 2;
+const sky = new SkyMesh(); sky.scale.setScalar(9000); sky.mieCoefficient.value = 0.0075; sky.rayleigh.value = 2;
 sky.cloudSpeed.value = 0; sky.showSunDisc.value = false; scene.add(sky);
 const sunLight = new SunLight(); sunLight.castShadow = true; sunLight.shadow.camera.far = 300;
 sunLight.shadow.mapSize.setScalar(2048); sunLight.shadow.normalBias = 0.05; scene.add(sunLight);
@@ -361,6 +354,6 @@ Source: `webgpu_lights_sunlight`.
 Bonus: using `MeshBasicMaterial` for everything lit, `Clock` (deprecated; use `Timer`), `PCFSoftShadowMap` (removed).
 
 ## 14. See also
-- API: `../threejs/references/api/MeshPhysicalMaterial.md`, `MeshStandardMaterial.md`, `MeshPhysicalNodeMaterial.md`, `MeshSSSNodeMaterial.md`, `module-SubsurfaceScatteringShader.md`, `PMREMGenerator.md`, `RoomEnvironment.md`, `GroundedSkybox.md`, `ImportanceSampledEnvironment.md`, `EnvMapCDFGenerator.md`, `HDRLoader.md`, `EXRLoader.md`, `UltraHDRLoader.md`, `KTX2Loader.md`, `GLTFLoader.md`, `Scene.md`, `Texture.md`, `RectAreaLight.md`, `IESSpotLight.md`, `ProjectorLight.md`, `SunLight.md`, `LightProbe.md`, `LightProbeGrid.md`, `Sky.md`, `SkyMesh.md`, `PointLight.md`, `DirectionalLight.md`, `ShadowMaterial.md`, `ProgressiveLightMap.md`
+- API: `../threejs/references/api/MeshPhysicalMaterial.md`, `MeshStandardMaterial.md`, `MeshPhysicalNodeMaterial.md`, `MeshSSSNodeMaterial.md`, `PMREMGenerator.md`, `RoomEnvironment.md`, `GroundedSkybox.md`, `HDRLoader.md`, `EXRLoader.md`, `UltraHDRLoader.md`, `KTX2Loader.md`, `GLTFLoader.md`, `Scene.md`, `Texture.md`, `RectAreaLight.md`, `IESSpotLight.md`, `ProjectorLight.md`, `SunLight.md`, `LightProbeGrid.md`, `LightProbeGridWebGL.md`, `LightProbeGridVoxelBaker.md`, `Sky.md`, `SkyMesh.md`, `SkyNode.md`, `PointLight.md`, `DirectionalLight.md`, `ShadowMaterial.md`
 - Examples: `webgl_loader_gltf`, `webgl_materials_physical_clearcoat`, `webgl_materials_physical_transmission`, `webgl_materials_physical_transmission_alpha`, `webgl_materials_envmaps_hdr`, `webgl_materials_envmaps_exr`, `webgl_materials_envmaps_groundprojected`, `webgl_lights_rectarealight`, `webgl_lights_physical`, `webgl_lights_sunlight`, `webgl_shaders_sky`, `webgpu_materials_sss`, `webgpu_materials_transmission`, `webgpu_lights_ies_spotlight`, `webgpu_lights_sunlight`, `webgpu_lights_rectarealight`, `webgpu_lightprobes`
 - Docs: https://threejs.org/docs/#MeshPhysicalMaterial , https://threejs.org/manual/en/lights , https://threejs.org/manual/en/color-management

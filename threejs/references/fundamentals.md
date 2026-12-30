@@ -1,7 +1,7 @@
-# three.js r187 Fundamentals
+# three.js r188 Fundamentals
 
 ## When to read this
-Read before writing any three.js app: app skeleton (renderer/scene/camera/loop), responsive canvas and pixel ratio, scene graph and transforms, cameras, built-in primitives, texture basics, lights and shadows overview, fog, render targets, and the "what needs `needsUpdate`" rules. Geometry authoring is in `geometry.md`; materials/color management/loaders/animation are in their own reference files. Version: three@0.187.0 (r187).
+Read before writing any three.js app: app skeleton (renderer/scene/camera/loop), responsive canvas and pixel ratio, scene graph and transforms, cameras, built-in primitives, texture basics, lights and shadows overview, fog, render targets, and the "what needs `needsUpdate`" rules. Geometry authoring is in `geometry.md`; materials/color management/loaders/animation are in their own reference files. Version: three@0.188.0 (r188).
 
 ## Table of contents
 1. [Project setup and imports](#1-project-setup-and-imports)
@@ -48,8 +48,8 @@ No bundler: use an import map. Paths must start with `./` or `../` or be URLs.
 ```html
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
 } }
 </script>
 <script type="module" src="main.js"></script>
@@ -113,7 +113,7 @@ Rules:
 - Default render clears color/depth/stencil each call (`autoClear`, `autoClearColor`, `autoClearDepth`, `autoClearStencil` all `true`). Multi-pass overlays: set `renderer.autoClear = false` and call `renderer.clear()` / `clearDepth()` manually.
 - Pre-warm shaders to avoid first-frame jank: `renderer.compile(scene, camera)` or `await renderer.compileAsync(scene, camera)`.
 
-WebGLRenderer constructor options (all defaults from r187 docs and source): `canvas`, `context`, `precision='highp'`, `alpha=false`, `premultipliedAlpha=true`, `antialias=false`, `stencil=false`, `preserveDrawingBuffer=false`, `powerPreference='default'`, `failIfMajorPerformanceCaveat=false`, `depth=true`, `logarithmicDepthBuffer=false`, `reversedDepthBuffer=false` (needs `EXT_clip_control`; since r187 it makes the renderer ignore `logarithmicDepthBuffer`), `outputBufferType=UnsignedByteType` (use `HalfFloatType` for HDR output).
+WebGLRenderer constructor options (all defaults from r188 docs and source): `canvas`, `context`, `precision='highp'`, `alpha=false`, `premultipliedAlpha=true`, `antialias=false`, `stencil=false`, `preserveDrawingBuffer=false`, `powerPreference='default'`, `failIfMajorPerformanceCaveat=false`, `depth=true`, `logarithmicDepthBuffer=false`, `reversedDepthBuffer=false` (needs `EXT_clip_control`; since r187 it makes the renderer ignore `logarithmicDepthBuffer`), `outputBufferType=UnsignedByteType` (use `HalfFloatType` for HDR output).
 
 Renderer state worth knowing: `outputColorSpace = SRGBColorSpace` (default), `toneMapping = NoToneMapping`, `toneMappingExposure = 1`, `sortObjects = true`, `shadowMap.{enabled=false, type=PCFShadowMap, autoUpdate=true, needsUpdate=false}`, `info.render` / `info.memory` (draw calls, triangles, geometries, textures; `info.autoReset=false` + manual `info.reset()` for multi-pass frames), `setClearColor(color, alpha)`, `getDrawingBufferSize(v2)`, `getSize(v2)`.
 
@@ -141,8 +141,8 @@ Why: `Clock.getDelta()` mutates state on every call, so two calls per frame give
 const timer = new THREE.Timer();
 timer.connect(document);              // Page Visibility API: no giant delta after tab was hidden
 
-renderer.setAnimationLoop((timestamp) => {
-  timer.update(timestamp);            // ms; omit -> performance.now()
+renderer.setAnimationLoop(() => {
+  timer.update();                     // or update(timestamp) in ms; the first delta is then negative when that timestamp predates the Timer
   const dt = timer.getDelta();        // seconds, scaled by timescale
   const t  = timer.getElapsed();      // seconds
   mixer.update(dt);
@@ -243,7 +243,7 @@ Debug helpers: `AxesHelper`, `GridHelper` (set `material.depthTest = false` and 
 
 ## 6. Matrices and matrixAutoUpdate
 
-Each `Object3D` has `matrix` (local, from position/quaternion/scale/pivot) and `matrixWorld` (= parent.matrixWorld * matrix). By default (`matrixAutoUpdate = true`) the renderer recomputes both every frame for everything under the rendered scene (`Object3D.DEFAULT_MATRIX_AUTO_UPDATE`, `DEFAULT_MATRIX_WORLD_AUTO_UPDATE`).
+Each `Object3D` has `matrix` (local, from position/quaternion/scale/pivot) and `matrixWorld` (= parent.matrixWorld * matrix). By default (`matrixAutoUpdate = true`) the renderer recomputes both every frame for everything under the rendered scene. The static defaults `Object3D.DEFAULT_MATRIX_AUTO_UPDATE` and `DEFAULT_MATRIX_WORLD_AUTO_UPDATE` are deprecated in r188 (reading or writing them warns): set `matrixAutoUpdate` / `matrixWorldAutoUpdate` to `false` per object instead.
 
 Two ways to transform:
 ```js
@@ -311,7 +311,7 @@ renderer.setScissorTest(false);
 
 ## 8. Primitives
 
-All extend `BufferGeometry`; sizes in world units, angles in radians. Constructor signatures below are verified against `src/geometries/*.js` r187. Every geometry stores its constructor args in `.parameters` (read-only snapshot; editing it does nothing) and is built once at construction. To change shape, build a new one and dispose the old.
+All extend `BufferGeometry`; sizes in world units, angles in radians. Constructor signatures below are verified against `src/geometries/*.js` r188. Every geometry stores its constructor args in `.parameters` (read-only snapshot; editing it does nothing) and is built once at construction. To change shape, build a new one and dispose the old.
 
 | Class | Constructor (defaults) |
 |---|---|
@@ -418,20 +418,20 @@ Every light adds per-fragment cost, and shadow-casting lights re-render the scen
 
 | Light | Constructor (defaults) | Notes |
 |---|---|---|
-| `AmbientLight` | `(color=0xffffff, intensity=1)` | uniform, no direction, no shadows; just lifts darks |
-| `HemisphereLight` | `(skyColor, groundColor, intensity=1)` | tint by surface normal up/down; no shadows; position irrelevant |
+| `AmbientLight` | `(color=0xffffff, intensity=1)` | uniform, no direction, no shadows; lifts darks. Since r188 it also adds specular reflections on Standard/Physical materials (metals no longer render black without an environment map) |
+| `HemisphereLight` | `(skyColor, groundColor, intensity=1)` | tint by surface normal up/down; no shadows; position irrelevant; since r188 also reflected by Standard/Physical materials |
 | `DirectionalLight` | `(color, intensity=1)` | parallel rays, `position` -> `target` (default target at origin, `target.position`). Sun. Casts shadows (orthographic shadow camera) |
 | `PointLight` | `(color, intensity=1, distance=0, decay=2)` | omni; `distance=0` = infinite; `decay=2` = physical inverse-square; `power` property in lumens; shadows cost 6 renders |
 | `SpotLight` | `(color, intensity=1, distance=0, angle=PI/3, penumbra=0, decay=2)` | cone, `angle` radians (max PI/2), `penumbra` 0..1 soft edge; needs `target` like Directional; shadow camera fov tied to `angle` |
 | `RectAreaLight` | `(color, intensity=1, width=10, height=10)` | no target, uses rotation; Standard/Physical materials only; needs `RectAreaLightUniformsLib.init()` (from `three/addons/lights/RectAreaLightUniformsLib.js`); no shadows |
-| `LightProbe` | `(sh, intensity=1)` | spherical-harmonics ambient lighting |
+| `LightProbe` | `(sh, intensity=1)` | deprecated in r188: no renderer evaluates it any more, so it lights nothing (the constructor warns). Use `scene.environment`, or for baked local irradiance the addon `LightProbeGrid` (`three/addons/lighting/LightProbeGrid.js`, WebGPURenderer) / `LightProbeGridWebGL` (`three/addons/lighting/LightProbeGridWebGL.js`, WebGLRenderer) |
 
 Gotchas:
 - A `DirectionalLight`/`SpotLight` `target` is an Object3D not in the scene by default: if you move `light.target.position`, do `scene.add(light.target)` so its matrix updates.
 - Intensity units are physically-based (r155+ removed `useLegacyLights`): PointLight/SpotLight intensity in candela, falloff `decay=2`. Old scenes copied from pre-r155 look dark: raise intensity (often x PI or tens-hundreds for point lights at distance).
 - `MeshBasicMaterial` ignores lights. Only `Standard/Physical/Phong/Lambert/Toon` react.
 - Changing the **number or type** of lights after first render recompiles lit materials (hitch). Create lights up front and keep the count constant (manual: emulate toggling with zero-intensity lights).
-- Image-based lighting (`scene.environment`) is usually the best base light for PBR; then add one directional light.
+- Image-based lighting (`scene.environment`) is usually the best base light for PBR; then add one directional light. Since r188 an `AmbientLight`/`HemisphereLight` used as a fill next to an environment map is reflected too: lower its `intensity` if the scene got brighter after upgrading.
 - Helpers: `DirectionalLightHelper(light, size)`, `PointLightHelper`, `SpotLightHelper`, `HemisphereLightHelper`, `RectAreaLightHelper` (addon, child of the light); call `helper.update()` after changing the light.
 
 ---
@@ -507,13 +507,12 @@ const rt = new THREE.WebGLRenderTarget(512, 512, {
 });
 const rtCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 5);     // aspect = render target's, not the canvas's
 const rtScene = new THREE.Scene();
+material.map = rt.texture;                                       // use result (assign before the material's first render, or set material.needsUpdate)
 
 renderer.setRenderTarget(rt);
 renderer.render(rtScene, rtCamera);
 renderer.setRenderTarget(null);                                  // back to canvas
 renderer.render(scene, camera);
-
-material.map = rt.texture;                                       // use result
 ```
 - `rt.texture` (single) or `rt.textures` (MRT via `count` option). `rt.setSize(w, h)` on resize; `rt.dispose()` when done. Options (`RenderTarget~Options`): `generateMipmaps`, `magFilter`, `minFilter`, `format`, `type`, `internalFormat`, `wrapS/T`, `anisotropy`, `colorSpace`, `depthBuffer`, `stencilBuffer`, `depthTexture`, `samples`, `count`, `depth`, `resolveColorBuffer/DepthBuffer/StencilBuffer`, `storeMultisampled*Buffer`, `multiview`, `useArrayDepthTexture`.
 - Don't sample a render target's texture in a material while rendering into the same target (feedback loop). Skip `depthBuffer`/`stencilBuffer` if not needed.
@@ -605,7 +604,7 @@ import WebGL from 'three/addons/capabilities/WebGL.js';
 if (WebGL.isWebGL2Available()) init(); else document.body.appendChild(WebGL.getWebGL2ErrorMessage());
 // WebGPU: three/addons/capabilities/WebGPU.js (file exists) for feature detection
 ```
-WebGLRenderer requires WebGL 2 in r187 (WebGL 1 support removed). `renderer.capabilities` exposes limits (`getMaxAnisotropy()`, etc.).
+WebGLRenderer requires WebGL 2 in r188 (WebGL 1 support removed). `renderer.capabilities` exposes limits (`getMaxAnisotropy()`, etc.).
 
 FAQ digest:
 - Best format: **glTF/GLB** (`GLTFLoader`); FBX/Collada/OBJ exist but start with glTF.

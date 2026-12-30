@@ -87,6 +87,14 @@ Returns the node function for this function node.
 
 The current node builder.   | **Returns:** The node function.
 
+### .isPure( builder : NodeBuilder ) : boolean
+
+Whether the function only computes its return value, so its calls are dead code if their values are not read. The node builder analyzes the code of a TSL function with layout when it generates it, see NodeBuilder#flowShaderNode, the code of a native function is not analyzed, so it can have side effects.
+
+ | **builder**  |
+
+The current node builder.   | **Returns:** Whether the function is pure.
+
 ## Source
 
  src/nodes/code/FunctionNode.js (https://github.com/mrdoob/three.js/blob/master/src/nodes/code/FunctionNode.js)

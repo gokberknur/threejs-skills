@@ -113,6 +113,8 @@ Default is `false`.
 
 Defines the output color space of the renderer.
 
+The output color space is only applied when rendering to the screen or into an XR render target. When a custom render target is set, the output is in the working color space.
+
 Default is `SRGBColorSpace`.
 
 ### .properties : Object
@@ -142,6 +144,8 @@ Interface for managing the WebGL state.
 ### .toneMapping : NoToneMapping  | LinearToneMapping  | ReinhardToneMapping  | CineonToneMapping  | ACESFilmicToneMapping  | CustomToneMapping  | AgXToneMapping  | NeutralToneMapping
 
 The tone mapping technique of the renderer.
+
+Tone mapping is only applied when rendering to the screen or into an XR render target. When a custom render target is set, the output is not tone mapped.
 
 Default is `NoToneMapping`.
 
@@ -322,9 +326,9 @@ Returns the rendering context.   **Returns:** The rendering context.
 
 Returns the rendering context attributes.   **Returns:** The rendering context attributes.
 
-### .getCurrentViewport( target : Vector2 ) : Vector2
+### .getCurrentViewport( target : Vector4 ) : Vector4
 
-Returns the current viewport definition.
+Returns the current viewport definition in physical pixels.
 
  | **target**  |
 
@@ -392,7 +396,7 @@ The texture.  |
 
 ### .readRenderTargetPixels( renderTarget : WebGLRenderTarget, x : number, y : number, width : number, height : number, buffer : TypedArray, activeCubeFaceIndex : number, textureIndex : number )
 
-Reads the pixel data from the given render target into the given buffer.
+Reads the pixel data from the given render target into the given buffer. The origin of the copy region is relative to the lower left corner of the render target.
 
  | **renderTarget**  |
 
@@ -489,7 +493,7 @@ Sets the clear alpha.
 
 The clear alpha.  |
 
-### .setClearColor( color : Color, alpha : number )
+### .setClearColor( color : number  | Color  | string, alpha : number )
 
 Sets the clear color and alpha.
 
@@ -619,7 +623,7 @@ Sets a custom transparent sort function for the render lists. Pass `null` to use
 
  | **method**  |
 
-The opaque sort function.  |
+The transparent sort function.  |
 
 ### .setViewport( x : number  | Vector4, y : number, width : number, height : number )
 
@@ -663,11 +667,11 @@ The number of shader attributes that can be used by the vertex shader.  |
  | **maxCubemapSize**
  number  |
 
-Maximum height * width of cube map textures that a shader can use.  |
+The maximum width or height of a cube map face.  |
  | **maxFragmentUniforms**
  number  |
 
-The number of uniforms that can be used by a fragment shader.  |
+The number of uniform vectors (vec4) that can be used by a fragment shader.  |
  | **maxSamples**
  number  |
 
@@ -679,7 +683,7 @@ The maximum number of textures that can be used by a shader.  |
  | **maxTextureSize**
  number  |
 
-Maximum height * width of a texture that a shader use.  |
+The maximum width or height of a texture.  |
  | **maxVaryings**
  number  |
 
@@ -691,7 +695,7 @@ The number of textures that can be used in a vertex shader.  |
  | **maxVertexUniforms**
  number  |
 
-The maximum number of uniforms that can be used in a vertex shader.  |
+The maximum number of uniform vectors (vec4) that can be used in a vertex shader.  |
  | **precision**
  string  |
 

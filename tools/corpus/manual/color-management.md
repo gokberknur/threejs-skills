@@ -95,4 +95,4 @@ console.log( color.getHex( SRGBColorSpace ) ); // → 0xBCBCBC
 -  GPU Gems 3: The Importance of Being Linear (https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-24-importance-being-linear), by Larry Gritz and Eugene d'Eon
 -  What every coder should know about gamma (https://blog.johnnovak.net/2016/09/21/what-every-coder-should-know-about-gamma/), by John Novak
 -  The Hitchhiker's Guide to Digital Color (https://hg2dc.com/), by Troy Sobotka
--  Color Management (https://docs.blender.org/manual/en/latest/render/color_management.html), Blender
+-  Color Management (https://docs.blender.org/manual/en/latest/render/color_management/index.html), Blender

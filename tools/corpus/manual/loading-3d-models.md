@@ -16,7 +16,7 @@ Loading 3D Models
 
  Public-domain glTF files are available on sites like  Sketchfab (https://sketchfab.com/models?features=downloadable&sort_by=-likeCount&type=models), or various tools include glTF export:
 - Blender (https://www.blender.org/) by the Blender Foundation
-- Substance Painter (https://www.allegorithmic.com/products/substance-painter) by Allegorithmic
+- Substance 3D Painter (https://www.adobe.com/products/substance3d/apps/painter.html) by Adobe
 - Modo (https://www.foundry.com/products/modo) by Foundry
 - Toolbag (https://www.marmoset.co/toolbag/) by Marmoset
 - Houdini (https://www.sidefx.com/products/houdini/) by SideFX

@@ -4,7 +4,13 @@ RenderPipeline →
 
 # DirectRenderPipeline
 
-An alternative render pipeline that applies output processing directly in material shaders. This avoids the intermediate framebuffer and output pass used by Renderer, but changes blending and is not compatible with materials that sample the framebuffer, such as transmissive materials. With the WebGL backend, `antialias` has no effect.
+An alternative render pipeline that applies output processing directly in material shaders. This avoids the intermediate framebuffer and output pass used by Renderer.
+
+Limitations:
+- Blending of transparent materials is incorrect since it happens after output processing.
+- Materials that sample the framebuffer, such as transmissive materials, are not supported.
+- With the WebGL backend, `antialias` has no effect.
+- Renderer#compileAsync does not compile the pipelines used by this module.
 
 Note: This module can only be used with `WebGPURenderer`.
 
@@ -27,7 +33,9 @@ Constructs a direct render pipeline.
 A reference to the renderer.  |
  | **outputNode**  |
 
-An optional output node.  |
+An optional output node.
+
+Default is `output`.  |
 
 ## Properties
 

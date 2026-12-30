@@ -2,6 +2,10 @@
 <p align=center>⚠️ <strong>When updating old projects, it's recommended to update the library in increments of 10 ⚠️</strong><br/>
 Updating in steps helps manage API changes, as deprecation warnings last for 10 releases</p>
 
+## 188 → 189
+
+- The `onProgress` callback of the pre-compilation methods in `WebGPURenderer` now lives in a new `options` parameter.
+
 ## 187 → 188
 
 - `Float16BufferAttribute` now relies on `Float16Array`, see [#35507](https://github.com/mrdoob/three.js/pull/35507).
@@ -10,6 +14,19 @@ Updating in steps helps manage API changes, as deprecation warnings last for 10 
 - `MeshStandardMaterial` and `MeshPhysicalMaterial` now use multi-bounce ambient occlusion which noticeably weakens occlusion on bright and metallic surfaces for all AO sources, see [#35586](https://github.com/mrdoob/three.js/pull/35586). To compensate with screen-space AO, increase the strength of the effect (e.g. `scale` of `GTAONode` or `intensity` of `SSAONode`). To compensate with an `aoMap`, re-bake or darken the texture. Do not raise `aoMapIntensity` above `1`, its range is `[0,1]` and higher values produce artifacts in strongly occluded areas.
 - `LightProbe` has been deprecated and no longer contributes to lighting, see [#35615](https://github.com/mrdoob/three.js/pull/35615). Use `Scene.environment`, or a `LightProbeGrid` (`LightProbeGridWebGL` with `WebGLRenderer`) for baked local irradiance. A `1x1x1` grid matches the old `LightProbe` but only lights surfaces inside its bounds, so size it to cover the area it should light. `LightProbeGenerator` and `LightProbeHelper` have been deprecated as well: the generator returns an empty `LightProbe` and the helper renders nothing.
 - `XREstimatedLight.lightProbe` is now a `1x1x1` `LightProbeGridWebGL` instead of a `LightProbe`, see [#35619](https://github.com/mrdoob/three.js/pull/35619). It no longer has an `sh` property: the estimated spherical harmonics are packed into the grid's `texture`.
+- `USDLoader` uses now the correct OpenUSD roughness fallback value, see [#35739](https://github.com/mrdoob/three.js/pull/35739).
+- `builtinGIContext()` has been removed, see [#35768](https://github.com/mrdoob/three.js/pull/35768). Use `builtinIndirectDiffuseContext()` instead.
+- `SSRNode` has been refactored and needs a different integration into the `RenderPipeline`, see [#35767](https://github.com/mrdoob/three.js/pull/35767). Use `builtinIndirectSpecularContext()`.
+- `GaussianSplat` has new `antialiased` and `filterSize` constructor options that must match how your splats were trained. `SPZLoader` sets `antialiased` from the file header. For other formats, it defaults to `true`.
+- `Object3D.DEFAULT_MATRIX_AUTO_UPDATE` and `Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE` have been deprecated, see [#35938](https://github.com/mrdoob/three.js/pull/35938). Set the `matrixAutoUpdate` and `matrixWorldAutoUpdate` properties to `false` when required.
+- `SSRPass`, `SSRShader` and `ReflectorForSSRPass` have been removed, see [#36044](https://github.com/mrdoob/three.js/pull/36044).
+- `SubsurfaceScatteringShader` has been removed, see [#36046](https://github.com/mrdoob/three.js/pull/36046).
+- `Refractor`, `WaterRefractionShader` and `Water2` have been removed, see [#36047](https://github.com/mrdoob/three.js/pull/36047).
+- `ACESFilmicToneMappingShader`, `BasicShader`, `BlendShader`, `DOFMipMapShader`, `ExposureShader`, `FreiChenShader`, `NormalMapShader`, `UnpackDepthRGBAShader` and `SavePass` have been removed, see [#36048](https://github.com/mrdoob/three.js/pull/36048).
+- `TAARenderPass` has been removed, see [#36049](https://github.com/mrdoob/three.js/pull/36049). Use `SSAARenderPass` instead.
+- `GammaCorrectionShader` has been removed, see [#36055](https://github.com/mrdoob/three.js/pull/36055). Use `OutputPass` or `WebGLRenderer.setEffects()` instead.
+- `ProgressiveLightMap` (`ProgressiveLightMap.js`) has been removed, see [#36061](https://github.com/mrdoob/three.js/pull/36061). Use `ProgressiveLightMapGPU.js` with `WebGPURenderer` instead.
+- `GTAOPass`, `SAOPass`, `SSAOPass`, `GTAOShader`, `SAOShader`, `SSAOShader`, `DepthLimitedBlurShader` and `PoissonDenoiseShader` have been removed, see [#36077](https://github.com/mrdoob/three.js/pull/36077). Use `GTAONode` or `SSAONode` with `WebGPURenderer` instead.
 
 ## 186 → 187
 

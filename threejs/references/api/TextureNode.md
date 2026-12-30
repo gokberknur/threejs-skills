@@ -101,11 +101,9 @@ Whether texture values should be sampled or fetched.
 
 Default is `true`.
 
-### .updateMatrix : boolean
+### .updateMatrix : boolean (readonly)
 
-Whether the uv transformation matrix should be automatically updated or not. Use `setUpdateMatrix()` if you want to change the value of the property.
-
-Default is `false`.
+Whether the UV transformation matrix should be applied. By default, it is used with the default UVs. Use textureMatrix to apply the matrix to custom UVs.
 
 ### .uvNode : Node.<(vec2|vec3)>
 
@@ -276,7 +274,7 @@ Transforms the given uv node with the texture transformation matrix.
 
 The uv node to transform.   | **Returns:** The transformed uv node.
 
-### .getUniformHash( builder : NodeBuilder ) : string
+### .getUniformHash( builder : NodeBuilder ) : number  | string
 
 Overwritten since the uniform hash is defined by the texture's UUID - if mergeable - and the hash of its reference node otherwise.
 
@@ -313,7 +311,7 @@ TSL function for creating a texture node that fetches/loads texels without inter
 
  | **uvNode**  |
 
-The uv node.   | **Returns:** A texture node representing the texture load.
+The integer texel coordinates (not normalized uvs).   | **Returns:** A texture node representing the texture load.
 
 ### .offset( offsetNode : Node.<ivec2> ) : TextureNode
 
@@ -341,11 +339,11 @@ The sampler value to set.   | **Returns:** A reference to this texture node.
 
 ### .setUpdateMatrix( value : boolean ) : TextureNode
 
-Defines whether the uv transformation matrix should automatically be updated or not.
+This method has no effect.
 
  | **value**  |
 
-The update toggle.   | **Returns:** A reference to this node.
+The previous UV matrix setting.   | **Deprecated:** Use textureMatrix to transform explicit UVs instead.   **Returns:** A reference to this node.
 
 ### .setup( builder : NodeBuilder )
 

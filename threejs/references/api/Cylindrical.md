@@ -83,10 +83,10 @@ Sets the cylindrical components from the given Cartesian coordinates.
 The x value.  |
  | **y**  |
 
-The x value.  |
+The y value.  |
  | **z**  |
 
-The x value.   | **Returns:** A reference to this cylindrical.
+The z value.   | **Returns:** A reference to this cylindrical.
 
 ### .setFromVector3( v : Vector3 ) : Cylindrical
 

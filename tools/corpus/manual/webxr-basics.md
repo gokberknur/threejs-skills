@@ -156,7 +156,7 @@ Can they support your glasses.
 
 If you wear eye glasses then you'll need to read the reviews to see if a particular headset works well with eye glasses.
 
-I really can't make any recommendations unfortunately. Google has some cheap recommendations made from cardboard (https://vr.google.com/cardboard/get-cardboard/) some of them as low as $5 so maybe start there and if you enjoy it then consider upgrading. $5 is like the price of 1 coffee so seriously, give it try!
+I really can't make any recommendations unfortunately. Google has some cheap recommendations made from cardboard (https://arvr.google.com/cardboard/) some of them as low as $5 so maybe start there and if you enjoy it then consider upgrading. $5 is like the price of 1 coffee so seriously, give it try!
 
 There are also 3 basic types of devices.
 -

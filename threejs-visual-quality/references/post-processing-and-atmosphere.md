@@ -1,4 +1,4 @@
-# Post-processing and atmosphere (three.js r187)
+# Post-processing and atmosphere (three.js r188)
 
 ## When to read this
 Building the effect stack (bloom, AO, SSR/SSGI, DoF, motion blur, god rays, grain/vignette/CA, LUT, outline) on WebGLRenderer (EffectComposer / `renderer.setEffects`) or WebGPURenderer (`RenderPipeline` + TSL nodes), and the atmosphere layer (fog, sky, water, reflections, refraction, particles, volumes, clouds). Read `color-and-tone-mapping.md` first: pass ordering relative to tone mapping is the top source of bugs.
@@ -35,17 +35,17 @@ renderer.setAnimationLoop(() => composer.render());       // composer.render(del
 - The last enabled pass renders to the screen automatically (`renderToScreen`); set `composer.renderToScreen = false` for composers that feed another (selective bloom). `insertPass(pass, index)`, `removePass`, `isLastEnabledPass`, `reset`, `dispose`, `swapBuffers` exist.
 - Resize: `renderer.setSize(w,h); composer.setSize(w,h)` (passes with their own buffers get `setSize`).
 - Custom effect: `new ShaderPass(MyShader)` (`CopyShader`, `VignetteShader`, `RGBShiftShader`, `BleachBypassShader`, `SepiaShader`, `BrightnessContrastShader` ship in `three/addons/shaders/`).
-- MSAA: pass a `WebGLRenderTarget` with `samples: 4, type: HalfFloatType` to the composer constructor, or use SSAA/TAA/FXAA.
+- MSAA: pass a `WebGLRenderTarget` with `samples: 4, type: HalfFloatType` to the composer constructor, or use SSAA/FXAA/SMAA.
 - Masking: `MaskPass`/`ClearMaskPass` (example `webgl_postprocessing_masking`); `renderPass.clearAlpha = 0` for transparent canvases.
 
 ### WebGL built-in chain (new in r186): `setEffects`
 ```js
 const renderer = new THREE.WebGLRenderer({ antialias: true, outputBufferType: THREE.HalfFloatType }); // HalfFloat/Float required
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.setEffects([bloomPass /*, taaPass, ... */]);     // no OutputPass (warns). setEffects(null) to disable
+renderer.setEffects([bloomPass /*, more passes */]);     // no OutputPass (warns). setEffects(null) to disable
 renderer.render(scene, camera);
 ```
-MSAA scene target (4 samples with `antialias`), effects ping-pong on half-float targets, then built-in tone mapping + sRGB. If the first effect is a `RenderPass`/`TAARenderPass` it renders the scene itself. Passes need `render(renderer, writeBuffer, readBuffer, dt)`, optional `setSize`, `enabled`, `needsSwap`. Examples: `webgl_shaders_ocean`, `webgl_watch`. Effects needing sRGB input (FXAA, LUT) cannot go after the built-in output, so use EffectComposer for those.
+MSAA scene target (4 samples with `antialias`), effects ping-pong on half-float targets, then built-in tone mapping + sRGB. If the first effect is a `RenderPass` it renders the scene itself. Passes need `render(renderer, writeBuffer, readBuffer, dt)`, optional `setSize`, `enabled`, `needsSwap`. Examples: `webgl_shaders_ocean`, `webgl_watch`, `webgl_postprocessing_effects`. Effects needing sRGB input (FXAA, LUT) cannot go after the built-in output, so use EffectComposer for those.
 
 ### WebGPU: RenderPipeline
 (`PostProcessing` was renamed `RenderPipeline` in r183; the old class is a deprecated wrapper. Use `RenderPipeline`.) `WebGPURenderer` only.
@@ -65,7 +65,8 @@ rp.outputNode = color;                                           // compose node
 // rp.needsUpdate = true            -> after replacing outputNode
 renderer.setAnimationLoop(() => rp.render());                    // not renderer.render()
 ```
-`mrt({ output, emissive, velocity, normal: packNormalToRGB(normalView), ... })` via `scenePass.setMRT(...)` produces extra attachments in ONE render; read them with `getTextureNode(name)`; depth is free (`'depth'`), `getLinearDepthNode()`, `getViewZNode()`. Reduce bandwidth: `scenePass.getTexture('normal').type = THREE.UnsignedByteType` (pack normals with `packNormalToRGB`/`unpackRGBToNormal`, wrap with `sample(uv => ...)`). `pass(scene, camera).setResolutionScale(.25)`, `.setLayers(layers)`, `.contextNode` (`builtinAOContext`, `builtinGIContext`).
+`antialias: true` makes every `pass()` 4x MSAA (`options.samples` defaults to `renderer.samples`). On the WebGPU backend, SSR and TRAA fail validation when their depth comes from a multisampled pass: give that pass `{ samples: 0 }`, or create the renderer without `antialias`. The WebGL 2 backend runs them with a multisampled pass too.
+`mrt({ output, emissive, velocity, normal: packNormalToRGB(normalView), ... })` via `scenePass.setMRT(...)` produces extra attachments in ONE render; read them with `getTextureNode(name)`; depth is free (`'depth'`), `getLinearDepthNode()`, `getViewZNode()`. Reduce bandwidth: `scenePass.getTexture('normal').type = THREE.UnsignedByteType` (pack normals with `packNormalToRGB`/`unpackRGBToNormal`, wrap with `sample(uv => ...)`); the `output` attachment takes its type from `pass(scene, camera, { type })` (r188), and attachments created afterwards copy it. `pass(scene, camera).setResolutionScale(.25)`, `.setLayers(layers)`, `.contextNode` (`builtinAOContext`, `builtinIndirectDiffuseContext`, `builtinIndirectSpecularContext`; `builtinGIContext` was removed in r188).
 
 ### Equivalent map
 | Concept | WebGL EffectComposer | WebGPU RenderPipeline |
@@ -79,8 +80,8 @@ renderer.setAnimationLoop(() => rp.render());                    // not renderer
 | Resize | `composer.setSize` | handled by renderer |
 
 ## 2. Pass ordering (why)
-Linear HDR (before tone map): AO (modulates ambient), SSR, SSGI, godrays, DoF, motion blur, bloom (needs > 1 values), lens flare, TAA/TRAA, fog (if post). Then tone mapping/sRGB. Then display-referred: FXAA/SMAA (SMAA is used pre-output in `webgpu_postprocessing_ssr` and post-RenderPass in `webgl_postprocessing_smaa`; both work, FXAA must be post), LUT grading, film grain, vignette, chromatic aberration, sharpen, dithering. Reason: bloom thresholds and DoF bokeh weights depend on real scene energy; LUTs and grain are authored in display space.
-Canonical WebGL order: `RenderPass -> GTAOPass -> SSRPass -> BokehPass -> UnrealBloomPass -> OutputPass -> (LUTPass/FilmPass/ShaderPass(Vignette)) -> FXAAPass`.
+Linear HDR (before tone map): AO (modulates ambient), SSR, SSGI, godrays, DoF, motion blur, bloom (needs > 1 values), lens flare, TAA/TRAA, fog (if post). Then tone mapping/sRGB. Then display-referred: FXAA/SMAA (SMAA is used pre-output in `webgpu_postprocessing_ssr_mirror` and post-RenderPass in `webgl_postprocessing_smaa`; both work, FXAA must be post), LUT grading, film grain, vignette, chromatic aberration, sharpen, dithering. Reason: bloom thresholds and DoF bokeh weights depend on real scene energy; LUTs and grain are authored in display space.
+Canonical WebGL order: `RenderPass -> BokehPass -> UnrealBloomPass -> OutputPass -> (LUTPass/FilmPass/ShaderPass(Vignette)) -> FXAAPass`. r188 removed the WebGL AO passes and `SSRPass`: AO and SSR need `WebGPURenderer`, where they run between a pre-pass and the beauty pass and enter it through `contextNode` (3.2, 3.3).
 
 ## 3. Effects
 All values are starting points; tune by eye with exposure fixed.
@@ -113,50 +114,51 @@ rp.outputNode = scenePass.getTextureNode().add(bloom(em, 2.5, 0.5));  // only em
 Per-object intensity (example `webgpu_postprocessing_bloom_selective`): `material.mrtNode = mrt({ bloomIntensity: uniform(1) })`, scene pass default `bloomIntensity: float(0)`, `bloom(output.mul(bloomIntensityTex))`, `rp.outputColorTransform = false; rp.outputNode = out.add(b).renderOutput()`.
 
 ### 3.2 Ambient occlusion
-Why: contact darkening where indirect light is blocked; grounds objects and gives crevice depth. GTAO > SSAO/SAO (SAO, SSAO are legacy; use for low-end).
-WebGL:
-```js
-const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);       // addons/postprocessing/GTAOPass.js
-gtao.output = GTAOPass.OUTPUT.Denoise;                                   // Default | Diffuse | AO | Denoise | Depth | Normal
-gtao.blendIntensity = 1;
-gtao.updateGtaoMaterial({ radius: 0.25, distanceExponent: 1, thickness: 1, scale: 1, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 16 }); // denoiser
-gtao.setSceneClipBox(new THREE.Box3().setFromObject(model));             // tighten for quality
-composer.addPass(gtao);                                                  // right after RenderPass; output = Default blends AO into the image
-```
-Alternatives: `SSAOPass(scene, camera, w, h, kernelSize)` (`kernelRadius`, `minDistance`, `maxDistance`, `output`), `SAOPass(scene, camera)` (`params`). Radius in world units: ~ 0.1-0.5 of object scale (0.25 default); big radius = halos.
-WebGPU (`ao(depth, normal, camera)` from `GTAONode`, or `ssao(...)` from `SSAONode`). AO applied to ambient only through `builtinAOContext` (physically right, no halos on lit surfaces):
+Why: contact darkening where indirect light is blocked; grounds objects and gives crevice depth. GTAO > SSAO (SSAO is cheaper and self-denoised).
+WebGL: none since r188. `GTAOPass`, `SAOPass`, `SSAOPass` and their shaders were removed, and `EffectComposer` has no AO pass. Bake AO into `aoMap`/lightmaps, add a contact shadow and shadow catcher (shadows file), or move to `WebGPURenderer` for the nodes below (it falls back to a WebGL 2 backend without WebGPU; `forceWebGL: true` forces that backend).
+WebGPU (`ao(depth, normal, camera)` from `GTAONode`, or `ssao(...)` from `SSAONode`). Radius in world units: ~ 0.1-0.5 of object scale (0.25 default); big radius = halos. AO applied to ambient only through `builtinAOContext` (physically right, no halos on lit surfaces):
 ```js
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { pass, mrt, normalView, velocity, sample, packNormalToRGB, unpackRGBToNormal, screenUV, builtinAOContext } from 'three/tsl';
-const pre = pass(scene, camera); pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
-pre.getTexture('output').type = THREE.UnsignedByteType;
+const pre = pass(scene, camera, { type: THREE.UnsignedByteType });   // 8-bit normals (`type` option new in r188)
+pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
+pre.getTexture('velocity').type = THREE.HalfFloatType;                 // attachments copy the 8-bit type, velocity needs half floats
 const preNormal = sample(uv => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
 const preDepth = pre.getTextureNode('depth');
 const g = ao(preDepth, preNormal, camera);          // uniforms: radius 0.25, samples 16, thickness 1, scale 1; resolutionScale 1 (use 0.5)
 g.resolutionScale = 0.5;  g.useTemporalFiltering = true;   // with TRAA
+g.scale.value = 1.5;                                // r188 multi-bounce AO weakens occlusion on bright and metallic surfaces: raise scale (the example moved 0.8 -> 1.5)
 const main = pass(scene, camera);
 main.contextNode = builtinAOContext(g.getTextureNode().sample(screenUV).r);
 ```
-(`distanceExponent`, `distanceFallOff` deprecated r186.) Optional denoiser: `denoise(aoTex, depth, normal, camera)` (`DenoiseNode`), `recurrentDenoise`. Example `webgpu_postprocessing_ao` (switches GTAO | SSAO).
+(`distanceExponent`, `distanceFallOff` deprecated r186.) `ssao(depth, normal, camera)`: `radius` 0.5, `intensity` 1 (the example uses 3 since r188), `bias` 0.025, `samples` 16, `blurEnabled` true, `blurSharpness` 2; it needs no TRAA, so use MSAA (`main.options.samples = 4`). Optional denoiser when not using TRAA: `denoise(aoTex, { depth, normal, camera })` from `DenoiseNode.js` (r188 signature; it was `denoise(node, depth, normal, camera)`), `temporalDenoise(node, options)` to accumulate over time. Example `webgpu_postprocessing_ao` (switches GTAO | SSAO).
 
 ### 3.3 SSR / SSGI
 SSR: sharp reflections of on-screen things on glossy/metal floors. Misses fall back to the env map. Cost medium-high; fails at screen edges.
-WebGL `SSRPass({ renderer, scene, camera, width, height, groundReflector, selects })`: props `thickness 0.018`, `maxDistance 0.1` (example), `opacity`, `fresnel`, `distanceAttenuation`, `bouncing`, `blur`, `infiniteThick`; pair with `ReflectorForSSRPass` on floors; then `OutputPass` (example `webgl_postprocessing_ssr`). Legacy-feeling; for planar floors prefer `Reflector` (section 4).
-WebGPU (`ssr(color, depth, normal, { metalnessNode, roughnessNode })`, add result to beauty):
+WebGL: none since r188. `SSRPass`, `SSRShader` and `ReflectorForSSRPass` were removed. For planar floors use `Reflector` (section 4), otherwise env maps, or move to `WebGPURenderer`.
+WebGPU (`ssr(color, depth, normal, { camera, stochastic, metalnessNode, roughnessNode, reflectNonMetals, binaryRefine })`). r188 changed the integration: the node no longer returns a color to add to the beauty. It runs between a pre-pass and the beauty pass, traces the previous frame through `reprojectedBeauty()`, and outputs radiance with coverage in alpha that the materials shade with their own BRDF through `builtinIndirectSpecularContext()`; the rest of the coverage is filled by the environment.
 ```js
+import { pass, mrt, normalView, metalness, roughness, velocity, velocityViewZ, vec2, vec3, sample, screenUV, packNormalToOctahedral, unpackOctahedralToNormal, builtinIndirectSpecularContext } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
-scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView), metalrough: vec2(metalness, roughness) }));
-['normal','metalrough'].forEach(n => scenePass.getTexture(n).type = THREE.UnsignedByteType);
-const sceneNormal = sample(uv => unpackRGBToNormal(scenePass.getTextureNode('normal').sample(uv)));
-const mr = scenePass.getTextureNode('metalrough');
-const s = ssr(color, depth, sceneNormal, { metalnessNode: mr.r, roughnessNode: mr.g });
+import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+// order: pre-pass -> SSR -> beauty -> SMAA
+const pre = pass(scene, camera, { samples: 0 }); pre.transparent = false; // samples 0: SSR fails on a multisampled pre-pass (WebGPU backend)
+pre.setMRT(mrt({ output: packNormalToOctahedral(normalView), metalrough: vec2(metalness, roughness), velocity: vec3(velocity, velocityViewZ) }));
+const preNormal = pre.getTextureNode(), preDepth = pre.getTextureNode('depth'), mr = pre.getTextureNode('metalrough');
+const nTex = pre.getTexture('output'); nTex.format = THREE.RGFormat; nTex.minFilter = nTex.magFilter = THREE.NearestFilter; // octahedral normals cannot be filtered
+const mrTex = pre.getTexture('metalrough'); mrTex.type = THREE.UnsignedByteType; mrTex.format = THREE.RGFormat;
+pre.getTexture('velocity').format = THREE.RGBAFormat;
+const sceneNormal = sample(uv => unpackOctahedralToNormal(preNormal.sample(uv).rg));
+const beauty = pass(scene, camera);                  // defined before SSR: SSR traces its previous frame
+const s = ssr(reprojectedBeauty(beauty, pre), preDepth, sceneNormal, { camera, metalnessNode: mr.r });
 s.quality.value = 0.5; s.maxDistance.value = 1; s.intensity.value = 1; s.thickness.value = 0.03; // defaults: quality .5, maxDistance 1, thickness .1
-s.blurQuality = 2; s.binaryRefine = false;           // reflectNonMetals, stochastic, screenEdgeFade, envImportanceSampling also exist
-rp.outputNode = smaa(color.add(s.rgb));
+s.blurQuality = 1;                                   // 1..3, default 2; reflectNonMetals, binaryRefine, resolutionScale also exist
+beauty.contextNode = builtinIndirectSpecularContext(s.getBlurredTextureNode(roughness).sample(screenUV)); // blurred by each material's roughness
+rp.outputNode = smaa(beauty.getTextureNode('output'));
 ```
-Example `webgpu_postprocessing_ssr`, `webgpu_postprocessing_ssr_denoise`.
-SSGI (WebGPU only): `ssgi(beauty, depth, normal, camera)` from `SSGINode`; props `sliceCount` (default 1; 2 used), `stepCount` (12; 8 used), `radius` 12, `giIntensity` 10, `aoIntensity` 1, `thickness` 1, `useTemporalFiltering`; outputs `getAONode()`, `getGINode()` (`ao` node used as a multiplier on beauty, `gi` node rgb added to diffuse, as in the example). Composite: `beauty.rgb * ao + diffuse.rgb * gi`, then `traa`. MRT needs `output, diffuseColor, normal, velocity`. Example `webgpu_postprocessing_ssgi`. For large static interiors prefer `LightProbeGrid`/VXGI.
+Pattern from `webgpu_postprocessing_ssr_mirror` (one mirror ray per pixel, then a roughness-driven blur). `{ stochastic: true, roughnessNode: mr.g }` traces GGX rays instead: better on rough surfaces but noisy, so the example denoises it with `temporalReproject()` + `recurrentDenoise()` and resolves with TRAA (`webgpu_postprocessing_ssr_stochastic`; animated scene: `webgpu_postprocessing_ssr_animation`). Removed from the node in r188: `envImportanceSampling`, `setEnvMap()`, `environmentIntensity`, `setHistory()`.
+SSGI (WebGPU only): `ssgi(beauty, depth, normal, camera)` from `SSGINode`; props `sliceCount` (default 1), `stepCount` (12; 8 used), `radius` 12, `giIntensity` 10 (8 used), `aoIntensity` 1, `thickness` 1, `useTemporalFiltering`; outputs `getAONode()`, `getGINode()`. r188 integration (same shape as SSR): pre-pass MRT `output: packNormalToRGB(normalView), velocity: vec3(velocity, velocityViewZ)`, then `ssgi(rtt(reprojectedBeauty(beautyPass, prePass)), depth, normal, camera)`, then `beautyPass.contextNode = builtinIndirectDiffuseContext(vec4(gi.sample(screenUV).rgb.mul(Math.PI), ao.sample(screenUV).r.oneMinus()))` (irradiance in rgb, coverage in alpha), then `traa(beautyColor, depth, velocity, camera)`. The r187 composite `beauty.rgb * ao + diffuse.rgb * gi` and its `diffuseColor` MRT are gone, like `builtinGIContext()`. Examples `webgpu_postprocessing_ssgi`, `webgpu_postprocessing_ssgi_ballpool`. For large static interiors prefer `LightProbeGrid`/VXGI.
 
 ### 3.4 Depth of field
 Why: shallow DoF = scale and focus; most effective for macro/product and cinematic stills. Physical aperture is faked.
@@ -181,7 +183,7 @@ import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 scenePass.setMRT(mrt({ output, velocity }));
 rp.outputNode = motionBlur(scenePass.getTextureNode('output'), scenePass.getTextureNode('velocity'), /* numSamples */ 16); // subtle: scale velocity by 0.5-1
 ```
-WebGL: no built-in; use TAA accumulation (`TAARenderPass`) or `AfterimagePass(damp)` (damp 0.9-0.97) for trails. Only apply to moving cameras/objects; motion blur on 60 fps content should be light (shutter 180 deg ~ 0.5).
+WebGL: no built-in; use `AfterimagePass(damp)` (damp 0.9-0.97) for trails (`TAARenderPass` was removed in r188). Only apply to moving cameras/objects; motion blur on 60 fps content should be light (shutter 180 deg ~ 0.5).
 
 ### 3.6 God rays / volumetric light
 WebGPU `godrays(depth, camera, light)` (light: `DirectionalLight` or `PointLight`, must cast shadow): props `raymarchSteps` (60), `density` (0.7), `maxDensity` (0.5), `distanceAttenuation` (2), `resolutionScale` 0.5. Denoise + blend with edge preservation:
@@ -206,15 +208,15 @@ const vig = new ShaderPass(VignetteShader); vig.uniforms.offset.value = 1.0; vig
 const ca  = new ShaderPass(RGBShiftShader); ca.uniforms.amount.value = 0.0015; composer.addPass(ca);
 ```
 (`three/addons/shaders/VignetteShader.js`, `RGBShiftShader.js`, `FilmPass` from `postprocessing/FilmPass.js`.)
-WebGPU (all in `three/addons/tsl/display/`): `film(inputNode, intensityNode, uvNode)`, `vignette(color, intensity = .4, smoothness = .5, coord)` (`three/addons/tsl/display/CRT.js`, with `scanlines`, `barrelUV`), `chromaticAberration(node, strength = 1, center = null, scale = 1.1)`, `sharpen(node, sharpness, denoise)`, `rgbShift(node, amount, angle)`, `dotScreen`, `sobel`, `bleach`, `sepia`, `scanlines`, `radialBlur`.
+WebGPU (all in `three/addons/tsl/display/`): `film(inputNode, intensityNode, uvNode)`, `vignette(color, intensity = .4, smoothness = .5, coord)` (`three/addons/tsl/display/CRT.js`, with `scanlines`, `barrelUV`), `chromaticAberration(node, strength = 1, center, scale = 1.1)` (pass `center`, e.g. `vec2(0.5)`: its `null` default throws in r188), `sharpen(node, sharpness, denoise)`, `rgbShift(node, amount, angle)`, `dotScreen`, `sobel`, `bleach`, `sepia`, `scanlines`, `radialBlur`.
 ```js
 rp.outputColorTransform = false;
 let o = renderOutput(bloomed);
-o = chromaticAberration(o, 0.6);
+o = chromaticAberration(o, 0.6, vec2(0.5));   // center is required: the null default throws
 o = vignette(o, 0.35, 0.5);       // exported by CRT.js
 rp.outputNode = film(o, 0.15);
 ```
-Dither final output to kill banding in smooth gradients (low-res gradient skies): add ±0.5/255 noise after output.
+Dither final output to kill banding in smooth gradients (low-res gradient skies): add ±0.5/255 noise after output. WebGPU r188 has it built in: `renderer.dithering = true` (default `false`), or per call `renderOutput(node, toneMapping, outputColorSpace, true)`, or `dither(color)` from `three/tsl`. WebGL: `material.dithering = true`.
 
 ### 3.8 Lens flare
 WebGL: `Lensflare` (`three/addons/objects/Lensflare.js`) attached to a light, occlusion-tested, cheap, sprites:
@@ -266,34 +268,34 @@ scene.backgroundNode = color(0xffdfc1);
 Custom per-material fog: `output` node mixing with `rangeFogFactor(reference('near','float',scene.fog), reference('far','float',scene.fog))` (see `webgpu_lights_sunlight`). Volumetric post fog: example `webgpu_postprocessing_fog` (3D-noise raymarch with `Loop`, SunLight).
 
 ### Sky
-WebGL `Sky` (uniforms): `turbidity` 10 (haze; 2 clear, 20 hazy), `rayleigh` 3 (blue scatter; 0.5-4; high = deep blue, low = washed), `mieCoefficient` 0.005 (haze glow near sun), `mieDirectionalG` 0.7 (sun halo tightness 0-1), `sunPosition` (Vector3), `cloudCoverage`, `cloudDensity`, `cloudElevation`, `showSunDisc`, `time`. Sun from angles:
+WebGL `Sky` (uniforms): `rayleigh` 3 (blue scatter; 0.5-4; high = deep blue, low = washed), `mieCoefficient` 0.025 (haze and glow near sun; 0.005 clear, 0.05 hazy), `mieDirectionalG` 0.7 (sun halo tightness 0-1), `sunPosition` (Vector3), `sunSize` 1, `cloudCoverage`, `cloudDensity`, `cloudElevation`, `showSunDisc`, `time`. r188: `turbidity` is deprecated and warns when set (multiply `mieCoefficient` by turbidity / 2 instead); new `mieDirectionalGSpread`, `mieColor`, `mieAlbedo`, `absorptionScale`, `absorptionColor` (planet presets in `webgl_shaders_sky`); `sky.dispose()`. Sun from angles:
 ```js
 const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
 sky.material.uniforms.sunPosition.value.copy(sun);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.1 ~ 0.5; // sky radiance is huge
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.5; // 0.1-0.5: sky radiance is huge
 ```
-WebGPU `SkyMesh`: same params as nodes: `sky.turbidity.value = 3; sky.rayleigh.value = 2; sky.sunPosition.value.copy(sun); sky.cloudCoverage.value; showSunDisc.value`. Bake to PMREM (`fromScene`) for lighting. Examples `webgl_shaders_sky`, `webgpu_sky`.
+WebGPU `SkyMesh`: same params as nodes: `sky.mieCoefficient.value = 0.0075; sky.rayleigh.value = 2; sky.sunPosition.value.copy(sun); sky.cloudCoverage.value; showSunDisc.value`. Bake to PMREM (`fromScene`) for lighting. r188: `sky.skyNode`, or `sky(directionNode)` from `SkyMesh.js`, samples the same sky by direction (e.g. as a `colorNode` when rendering an environment map). Examples `webgl_shaders_sky`, `webgpu_sky`.
 
 ### Ocean / water
-WebGL `Water` (`three/addons/objects/Water.js`): options `{ textureWidth 512, textureHeight 512, waterNormals (RepeatWrapping), sunDirection, sunColor, waterColor 0x001e0f, distortionScale 3.7, fog: scene.fog !== undefined, alpha, time, clipBias, side }`; animate `water.material.uniforms.time.value += dt`; `sunDirection.value.copy(sun).normalize()`. Reflects the scene via an internal mirror pass; add bloom lightly.
+WebGL `Water` (`three/addons/objects/Water.js`): options `{ textureWidth 512, textureHeight 512, waterNormals (RepeatWrapping), sunDirection, sunColor, waterColor 0x001e0f, distortionScale 3.7, fog: scene.fog !== undefined, alpha, time, clipBias, side }`; animate `water.material.uniforms.time.value += dt`; `sunDirection.value.copy(sun).normalize()`. Reflects the scene via an internal mirror pass; add bloom lightly; `water.dispose()` (r188). `Water2` (WebGL flow-map water) was removed in r188.
 WebGPU `WaterMesh` (`objects/WaterMesh.js`, options `resolutionScale 0.5, waterNormals, alpha, size, sunColor, sunDirection, waterColor, distortionScale`; nodes `distortionScale.value`, `size.value`, `waterColor.value`) and `Water2Mesh` (flow-map water, `webgpu_water`). Backdrop-based stylized water: `webgpu_backdrop_water`. Examples `webgl_shaders_ocean`, `webgpu_ocean`.
 
 ### Reflections
 - Planar (mirror, glossy floor): WebGL `Reflector` (`geometry, { color 0x7F7F7F, textureWidth/Height 512, clipBias, multisample 4 }`), `reflector.getRenderTarget()`; costs a second scene render; lower size for blurry floors. Pair with roughness-blurred floor layer. WebGPU: `reflector({ resolutionScale: 0.2, bounces, generateMipmaps, depth })`, add `reflection.target` to the mesh, use as `colorNode`/mix input; blur with `gaussianBlur` for rough floors (`webgpu_reflection`, `webgpu_reflection_blurred`, `webgpu_reflection_roughness`, `webgpu_mirror`).
-- Dynamic cube: `CubeCamera(near, far, new THREE.WebGLCubeRenderTarget(256))`, `cubeCamera.update(renderer, scene)` (hide the object first); assign `material.envMap = cubeRenderTarget.texture`; update every N frames. `LightProbeGenerator.fromCubeRenderTarget` for GI (example `webgl_lightprobe_cubecamera`).
-- Screen-space: SSR (3.3). Static: env map + reflection probes.
+- Dynamic cube: `CubeCamera(near, far, new THREE.WebGLCubeRenderTarget(256))`, `cubeCamera.update(renderer, scene)` (hide the object first); assign `material.envMap = cubeRenderTarget.texture`; update every N frames. `LightProbeGenerator` is deprecated in r188 and returns an empty `LightProbe`; for baked GI use `LightProbeGridWebGL` (PBR file).
+- Screen-space: SSR (3.3, `WebGPURenderer` only since r188). Static: env map + reflection probes.
 
 ### Refraction and backdrop
 - Physical: `MeshPhysicalMaterial.transmission` (PBR file); `renderer.transmissionResolutionScale` (WebGL).
 - WebGPU `backdropNode` / `backdropAlphaNode` on node materials sample the already-rendered scene behind the surface (like transmission, but fully programmable):
 ```js
-import { viewportSharedTexture, viewportSafeUV, screenUV, grayscale, saturation } from 'three/tsl';
+import { viewportSharedTexture, viewportSafeUV, screenUV, grayscale, saturation, float } from 'three/tsl';
 const m = new THREE.MeshBasicNodeMaterial({ transparent: true });
 m.backdropNode = saturation(viewportSharedTexture().rgb, 10);           // post-filter whatever is behind
 m.backdropNode = viewportSharedTexture(viewportSafeUV(screenUV.add(distortion))).rgb; // refraction
 m.backdropAlphaNode = float(0.5);
 ```
-(`webgpu_backdrop`, `webgpu_backdrop_area`, `webgpu_refraction`.) WebGL: `Refractor` (`objects/Refractor.js`, example `webgl_refraction`). Frosted glass: transmission + roughness 0.3-0.6.
+(`webgpu_backdrop`, `webgpu_backdrop_area`, `webgpu_refraction`.) WebGL: `Refractor` and `WaterRefractionShader` were removed in r188; use `transmission`. Frosted glass: transmission + roughness 0.3-0.6.
 
 ### Particles, sprites, soft particles
 Sprites (`Sprite` + `SpriteMaterial`) camera-facing; `depthWrite:false`, `transparent:true`, additive for fire/sparks, normal blending with premultiplied alpha for smoke. Hard intersections with geometry look cheap: fade by scene depth.
@@ -313,7 +315,7 @@ Example `webgpu_particles_soft`; instanced: `Sprite.count`; also `webgpu_tsl_vfx
 2. HDR environment (or `RoomEnvironment`) + proper PBR values. 
 3. Shadows fitted, `normalBias`, soft `radius`, shadow `intensity` < 1.
 4. MSAA / TAA, pixelRatio min(dpr,2), anisotropy 16.
-5. AO (GTAO) for contact depth.
+5. AO for contact depth (GTAO on WebGPU; baked AO and contact shadows on WebGL).
 6. Bloom restricted to emissives/sun (threshold ~0.9, strength 0.2-0.6).
 7. Atmosphere: fog colored like the horizon; height fog; sky.
 8. Light design: key/fill/rim, warm vs cool, light color variation.
@@ -331,8 +333,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pr); composer.setSize(w, h);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(Object.assign(new GTAOPass(scene, camera, w, h), { output: GTAOPass.OUTPUT.Default }));
+composer.addPass(new RenderPass(scene, camera));                 // no AO pass on WebGL since r188: baked aoMap + contact shadow
 composer.addPass(new BokehPass(scene, camera, { focus: dist, aperture: 0.0003, maxblur: 0.006 })); // optional
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.15, 0.4, 1.0));
 composer.addPass(new OutputPass());
@@ -340,11 +341,11 @@ composer.addPass(new OutputPass());
 WebGPU:
 ```js
 renderer.toneMapping = THREE.NeutralToneMapping;
-const pre = pass(scene, camera); pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
-pre.getTexture('output').type = THREE.UnsignedByteType;
+const pre = pass(scene, camera, { type: THREE.UnsignedByteType, samples: 0 }); pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity })); // samples 0: TRAA needs single-sample depth
+pre.getTexture('velocity').type = THREE.HalfFloatType;
 const nrm = sample(uv => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
 const depth = pre.getTextureNode('depth');
-const g = ao(depth, nrm, camera); g.resolutionScale = 0.5;
+const g = ao(depth, nrm, camera); g.resolutionScale = 0.5; g.useTemporalFiltering = true; g.scale.value = 1.5;
 const main = pass(scene, camera); main.contextNode = builtinAOContext(g.getTextureNode().sample(screenUV).r);
 const col = main.getTextureNode('output');
 rp.outputNode = traa(col.add(bloom(col, 0.15, 0.4, 1.0)), depth, pre.getTextureNode('velocity'), camera);
@@ -379,9 +380,8 @@ WebGL:
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.5; renderer.shadowMap.enabled = true;
 scene.fog = new THREE.Fog(0xcfe0ff, 300, 4000);
 // Sky + sun + CSM (see shadows file) + env from sky PMREM
-const composer = new EffectComposer(renderer);
-const taa = new TAARenderPass(scene, camera); taa.sampleLevel = 2; composer.addPass(taa);
-composer.addPass(new GTAOPass(scene, camera, w, h));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w*pr, h*pr, { type: THREE.HalfFloatType, samples: 4 })); // MSAA; TAARenderPass and the AO passes were removed in r188
+composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.25, 0.5, 0.9));
 composer.addPass(new OutputPass());
 composer.addPass(lutPass);                                // LUTPass, intensity 0.6
@@ -392,7 +392,7 @@ WebGPU:
 ```js
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
 scene.fogNode = fog(color(0xcfe0ff), exponentialHeightFogFactor(uniform(0.004), uniform(30)));
-const sp = pass(scene, camera);
+const sp = pass(scene, camera, { samples: 0 });    // TRAA needs single-sample depth
 sp.setMRT(mrt({ output, velocity }));
 const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth');
 const gr = godrays(depth, camera, sunLight);       // sunLight: DirectionalLight casting shadows (SunLight is not in the godrays type list)
@@ -416,6 +416,6 @@ rp.outputNode = film(out, 0.1);
 - Profile with `renderer.info` (WebGL) / Inspector (WebGPU: `renderer.inspector = new Inspector()`), then cut by cost/benefit.
 
 ## 10. See also
-- API (`../threejs/references/api/<Name>.md`): `EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`, `UnrealBloomPass`, `GTAOPass`, `SSAOPass`, `SAOPass`, `SSRPass`, `BokehPass`, `FXAAPass`, `SMAAPass`, `TAARenderPass`, `SSAARenderPass`, `OutlinePass`, `LUTPass`, `FilmPass`, `AfterimagePass`, `RenderTransitionPass`, `RenderPipeline`, `PostProcessing` (deprecated), `PassNode`, `MRTNode`, `RenderOutputNode`, `BloomNode`, `GTAONode`, `SSAONode`, `SSRNode`, `SSGINode`, `DepthOfFieldNode`, `TRAANode`, `FXAANode`, `SMAANode`, `FilmNode`, `GodraysNode`, `LensflareNode`, `Lut3DNode`, `OutlineNode`, `DenoiseNode`, `VolumeNodeMaterial`, `VolumetricLightingModel`, `module-SoftParticles`, `Sky`, `SkyMesh`, `Water`, `WaterMesh`, `Reflector`, `ReflectorNode`, `Refractor`, `Lensflare`, `LensflareElement`, `LensflareMesh`, `Fog`, `FogExp2`, `Sprite`, `SpriteNodeMaterial`, `CubeCamera`, `module-VignetteShader`, `module-RGBShiftShader`, `module-VignetteShader`
-- Examples: `webgl_postprocessing_unreal_bloom`, `_unreal_bloom_selective`, `_gtao`, `_ssao`, `_sao`, `_ssr`, `_dof`, `_dof2`, `_outline`, `_afterimage`, `_transition`, `_masking`, `_3dlut`, `_taa`, `_ssaa`, `webgpu_postprocessing_bloom`, `_bloom_emissive`, `_bloom_selective`, `_ao`, `_ssr`, `_ssr_denoise`, `_ssgi`, `_dof`, `_motion_blur`, `_godrays`, `_lensflare`, `_ca`, `_outline`, `_3dlut`, `_traa`, `_fog`, `webgpu_volume_lighting`, `webgpu_volume_cloud`, `webgpu_fog_height`, `webgpu_sky`, `webgpu_ocean`, `webgpu_water`, `webgpu_reflection`, `webgpu_backdrop`, `webgpu_particles_soft`, `webgl_shaders_sky`, `webgl_shaders_ocean`, `webgl_lensflares`, `webgl_mirror`, `webgl_refraction`
+- API (`../threejs/references/api/<Name>.md`): `EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`, `UnrealBloomPass`, `BokehPass`, `FXAAPass`, `SMAAPass`, `SSAARenderPass`, `OutlinePass`, `LUTPass`, `FilmPass`, `AfterimagePass`, `RenderTransitionPass`, `RenderPipeline`, `PostProcessing` (deprecated), `PassNode`, `MRTNode`, `RenderOutputNode`, `BloomNode`, `GTAONode`, `SSAONode`, `SSRNode`, `ReprojectedBeautyNode`, `SSGINode`, `DepthOfFieldNode`, `TRAANode`, `FXAANode`, `SMAANode`, `FilmNode`, `GodraysNode`, `LensflareNode`, `Lut3DNode`, `OutlineNode`, `DenoiseNode`, `VolumeNodeMaterial`, `VolumetricLightingModel`, `module-SoftParticles`, `Sky`, `SkyMesh`, `SkyNode`, `Water`, `WaterMesh`, `Reflector`, `ReflectorNode`, `Lensflare`, `LensflareElement`, `LensflareMesh`, `Fog`, `FogExp2`, `Sprite`, `SpriteNodeMaterial`, `CubeCamera`, `module-VignetteShader`, `module-RGBShiftShader`, `module-VignetteShader`
+- Examples: `webgl_postprocessing_unreal_bloom`, `_unreal_bloom_selective`, `_effects`, `_dof`, `_dof2`, `_outline`, `_afterimage`, `_transition`, `_masking`, `_3dlut`, `_ssaa`, `webgpu_postprocessing_bloom`, `_bloom_emissive`, `_bloom_selective`, `_ao`, `_ssr_mirror`, `_ssr_stochastic`, `_ssr_animation`, `_ssgi`, `_dof`, `_motion_blur`, `_godrays`, `_lensflare`, `_ca`, `_outline`, `_3dlut`, `_traa`, `_fog`, `webgpu_volume_lighting`, `webgpu_volume_cloud`, `webgpu_fog_height`, `webgpu_sky`, `webgpu_ocean`, `webgpu_water`, `webgpu_reflection`, `webgpu_backdrop`, `webgpu_particles_soft`, `webgl_shaders_sky`, `webgl_shaders_ocean`, `webgl_lensflares`, `webgl_mirror`
 - Manual: https://threejs.org/manual/en/post-processing , https://threejs.org/manual/en/how-to-use-post-processing , https://threejs.org/manual/en/webgpu-postprocessing , https://threejs.org/manual/en/fog

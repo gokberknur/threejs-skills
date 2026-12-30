@@ -19,10 +19,17 @@ For such scenarios, set **`renderPipeline.outputColorTransform = false`** and us
 
 ::: api renderPipeline.outputColorTransform : boolean - Controls whether default tone mapping and color space transformation are automatically applied to the pipeline's output node. Defaults to `true`. :::
 
-::: api renderOutput( colorNode, toneMapping?, outputColorSpace? ) : RenderOutputNode - Applies tone mapping and color space transformation to a color node.
+::: api renderOutput( colorNode, toneMapping?, outputColorSpace?, dithering? ) : RenderOutputNode - Applies tone mapping, color space transformation and dithering to a color node.
 - **colorNode**: `Node` - The color or pass node to transform.
 - **toneMapping**: `number` - (Optional) Tone mapping technique to apply. Defaults to the renderer's active tone mapping.
 - **outputColorSpace**: `string` - (Optional) Target color space. Defaults to the renderer's active output color space (typically `SRGBColorSpace`).
+- **dithering**: `boolean` - (Optional) Whether to apply dithering. Defaults to the renderer's `dithering` setting.
+:::
+
+::: api renderer.dithering : boolean - Adds a small amount of screen-space noise to the final output to remove the appearance of banding in smooth gradients. Defaults to `false`. :::
+
+::: api dither( color ) : vec4 - Applies the dithering of the output to a color: noise in the range of ±0.5/255, to be used on the final color right before it is written to an 8-bit target.
+- **color**: `vec4` - The input color.
 :::
 
 ```js

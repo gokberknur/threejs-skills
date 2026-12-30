@@ -58,7 +58,7 @@ The path/URL of the file to be loaded. This can also be a data URI.  |
 
 Executed while the loading is in progress.   | **Overrides:** Loader#loadAsync   **Returns:** A Promise that resolves with the loaded 3D object.
 
-### .parse( json : Object, onLoad : onLoad ) : Object3D
+### .parse( json : Object, onLoad : function ) : Object3D
 
 Parses the given JSON. This is used internally by ObjectLoader#load but can also be used directly to parse a previously loaded JSON structure.
 
@@ -88,7 +88,7 @@ Registers the given geometry at the internal geometry library.
 The geometry type.  |
  | **geometryClass**  |
 
-The geometry class.  |
+The geometry class. It must implement a static `fromJSON( data, shapes )` method.  |
 
 ## Source
 

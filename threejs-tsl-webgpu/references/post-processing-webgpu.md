@@ -1,4 +1,4 @@
-# Post-Processing with WebGPURenderer (three.js r187, node-based)
+# Post-Processing with WebGPURenderer (three.js r188, node-based)
 
 ## When to read this
 
@@ -26,7 +26,7 @@ Conventions: `import * as THREE from 'three/webgpu'`, core TSL from `'three/tsl'
 
 - Post-processing is a node graph. `pass(scene, camera)` renders the scene to an internal render target (HalfFloat by default); effect functions (`bloom`, `ao`, `fxaa`, ...) take nodes and return nodes; the final node is assigned to `renderPipeline.outputNode`, which is drawn with a fullscreen quad.
 - Effects are combined into as few GPU passes as possible; many effects (`dotScreen`, `rgbShift`, `film`, `lut3D`) are just inline shader code in the final quad. Heavier ones (`bloom`, `ao`, `ssr`, `dof`, `gaussianBlur`, `smaa`, `traa`) own internal render targets and render in `updateBefore` once per frame.
-- **Naming (r187):** `THREE.RenderPipeline` is the class. `THREE.PostProcessing` is **deprecated since r183** (wrapper, will be removed). The official TSL examples and some older docs/snippets (`PassNode.md` code example still says `postProcessing = new RenderPipeline(...)`) mix names. Always write `new THREE.RenderPipeline( renderer )`.
+- **Naming (r188):** `THREE.RenderPipeline` is the class. `THREE.PostProcessing` is **deprecated since r183** (wrapper, will be removed). The official TSL examples and some older docs/snippets (`PassNode.md` code example still says `postProcessing = new RenderPipeline(...)`) mix names. Always write `new THREE.RenderPipeline( renderer )`.
 - `WebGPURenderer` only (works with the WebGL2 fallback backend of `WebGPURenderer` too, except where noted: VXGI needs the WebGPU backend). Replaces `EffectComposer`.
 - There is also `THREE.DirectRenderPipeline` (section 2).
 
@@ -89,7 +89,7 @@ const scenePass = pass( scene, camera, options );    // PassNode (scope 'color')
 const dPass     = depthPass( scene, camera, options ); // scope 'depth' (depth-only render)
 ```
 
-`options` go to the internal `RenderTarget` (default `{ type: HalfFloatType }` plus yours): `type`, `minFilter`, `magFilter`, `depthBuffer` (false = no depth), `depthTexture` (share/reuse a depth texture, see deferred example), `samples` (MSAA; default = `renderer.samples`), and the clear flags `autoClear`, `autoClearColor`, `autoClearDepth`, `autoClearStencil` (all default `true`).
+`options` go to the internal `RenderTarget` (default `{ type: HalfFloatType }` plus yours): `type` (honored for the `output` texture since r188, before that it was reset to the renderer's output buffer type; other MRT attachments copy it when first requested, so with `{ type: THREE.UnsignedByteType }` set `getTexture( 'velocity' ).type = THREE.HalfFloatType`), `minFilter`, `magFilter`, `depthBuffer` (false = no depth), `depthTexture` (share/reuse a depth texture, see deferred example), `samples` (MSAA; default = `renderer.samples`), and the clear flags `autoClear`, `autoClearColor`, `autoClearDepth`, `autoClearStencil` (all default `true`).
 
 A PassNode is itself a node (its color output); `scenePass.rgb`, `.a`, `.mul()`, `.add()` etc. work directly. `passTexture( passNode, texture )` wraps an arbitrary texture as a pass-output node.
 
@@ -100,13 +100,13 @@ A PassNode is itself a node (its color output); `scenePass.rgb`, `.a`, `.mul()`,
 | `getTextureNode( name = 'output' )` | `TextureNode` | `'output'`, `'depth'`, or any MRT key. Chain `.sample( uv )` for custom UV. |
 | `getTexture( name )` | `Texture` | raw texture, e.g. to set `.type = THREE.UnsignedByteType` on MRT attachments |
 | `getTextureNode( 'depth' )` | raw (non-linear, perspective) depth | what `ao`, `ssr`, `ssgi`, `traa`, `taau`, `sss`, `godrays`, `denoise` expect as `depthNode` |
-| `getViewZNode( name='depth' )` | view-space Z (negative in front of camera) | what `dof()` expects. Built via `perspectiveDepthToViewZ` -> **perspective cameras** only |
+| `getViewZNode( name='depth' )` | view-space Z (negative in front of camera) | what `dof()` expects. Built via `depthToViewZ( depth, near, far, camera )` since r188: perspective and orthographic cameras, any depth buffer type |
 | `getLinearDepthNode( name='depth' )` | linear depth 0..1 (`viewZToOrthographicDepth`) | for visualization / custom depth effects |
 | `getPreviousTextureNode( name='output' )` | last frame's texture node | free frame history (see `webgpu_postprocessing_difference`) |
 | `getPreviousTexture( name )`, `toggleTexture( name )` | | manual ping-pong |
 | `getMRT()` | `MRTNode` | |
 
-`getDepthNode()` appears in the TSL Guide `54-pass.md` but is **not in the PassNode API or source r187**; use `getTextureNode( 'depth' )`. Likewise there is no `getTextureDepthNode`.
+`getDepthNode()` appears in the TSL Guide `54-pass.md` but is **not in the PassNode API or source r188**; use `getTextureNode( 'depth' )`. Likewise there is no `getTextureDepthNode`.
 
 ### Configuration
 
@@ -116,9 +116,9 @@ A PassNode is itself a node (its color output); `scenePass.rgb`, `.a`, `.mul()`,
 | `setResolutionScale( s )` | pass renders at `s * renderer size` (honors pixel ratio). `setResolution`/`getResolution` **deprecated r181** |
 | `setSize( w, h )`, `setViewport(...)`, `setScissor(...)` | `null` = back to auto |
 | `setLayers( layers )` / `getLayers()` | render only objects on given `THREE.Layers`; default is the camera's layers (layer 0 style). Use to split opaque/transparent/mask passes (example `webgpu_deferred`). |
-| `transparent` (default `false`), `opaque` (default `true`) | set `pass.transparent = false` for a pre-pass that must ignore transparents (AO pre-pass); `pass.opaque = false` for a transparent-only pass |
+| `transparent` (default `true`), `opaque` (default `true`) | set `pass.transparent = false` for a pre-pass that must ignore transparents (AO pre-pass); `pass.opaque = false` for a transparent-only pass |
 | `overrideMaterial` | render the whole scene with one material (normals/depth/id passes) |
-| `contextNode` | node `ContextNode` applied to the pass, e.g. `scenePass.contextNode = builtinAOContext( aoTex.sample( screenUV ).r )` |
+| `contextNode` | node `ContextNode` applied to the pass, e.g. `scenePass.contextNode = builtinAOContext( aoTex.sample( screenUV ).r )`. Other builtins: `builtinShadowContext`, and since r188 `builtinIndirectDiffuseContext` (SSGI, VXGI) and `builtinIndirectSpecularContext` (SSR); they chain as methods |
 | `name` | for debugging |
 | `compileAsync( renderer )` | precompile after `setMRT`/`getTextureNode` are done |
 | `dispose()` | |
@@ -129,7 +129,7 @@ Multiple passes of the same scene are legal and common (pre-pass with normals+ve
 
 ## 4. MRT
 
-MRT = several color attachments in one scene render. Needed for: normals (AO/SSR/SSGI), velocity (TRAA/TAAU/motion blur/temporal denoise), emissive (selective bloom), diffuse/metalness/roughness (SSR, SSGI composite), custom masks.
+MRT = several color attachments in one scene render. Needed for: normals (AO/SSR/SSGI), velocity (TRAA/TAAU/motion blur/temporal denoise), emissive (selective bloom), metalness/roughness (SSR), custom masks.
 
 ```js
 import { pass, mrt, output, normalView, velocity, emissive, diffuseColor } from 'three/tsl';
@@ -153,7 +153,7 @@ scenePass.getTexture( 'diffuseColor' ).type = THREE.UnsignedByteType;
 ```
 
   Do not downgrade `velocity` (needs float) or HDR `emissive`/`output`. Packing normals to RGBA8 requires `packNormalToRGB`.
-- Builtins seen in official examples (all exported from `three/tsl`): `output`, `normalView`, `velocity`, `emissive`, `diffuseColor`, `materialMetalness`, `materialRoughness`, `metalness`, `roughness`, `positionView`, `positionWorld`, `normalWorld`, `packNormalToRGB`, `unpackRGBToNormal`.
+- Builtins seen in official examples (all exported from `three/tsl`): `output`, `normalView`, `velocity`, `emissive`, `diffuseColor`, `materialMetalness`, `materialRoughness`, `metalness`, `roughness`, `positionView`, `positionWorld`, `normalWorld`, `packNormalToRGB`, `unpackRGBToNormal`, and since r188 `velocityViewZ`, `packNormalToOctahedral`, `unpackOctahedralToNormal` (two-channel normals: store in a signed RG format with `NearestFilter`).
 - `mrt` object API: `.setBlendMode( name, new THREE.BlendMode( THREE.NormalBlending ) )` (emissive needs normal blending so alpha-composited transparents do not additively corrupt it; only `output` defaults to material blending), `.getBlendMode(name)`, `.setClearColor( name, color, alpha )`, `.has( name )`, `.get( name )`, `.merge( otherMrt )`.
 - `output.a` carries alpha; to keep alpha in a custom channel use `vec4( emissive, output.a )`.
 - Packing extra scalars: put roughness in normal's alpha (`vec4( packNormalToRGB( normalView ).rgb, materialRoughness )`), metalness in `diffuseColor.a` (`vec4( diffuseColor.rgb, materialMetalness )`). Avoids a `metalrough` attachment.
@@ -164,14 +164,14 @@ import { sample, packNormalToRGB, unpackRGBToNormal } from 'three/tsl';
 const sceneNormal = sample( ( uv ) => unpackRGBToNormal( scenePassNormal.sample( uv ) ) );
 ```
 
-  Use `sceneNormal` for `ao`, `ssr`, `ssgi`. Use the raw `scenePassNormal` for `temporalReproject` (it reads the packed attachment, see SSR denoise example).
+  Use `sceneNormal` for `ao`, `ssr`, `ssgi`. Use the raw `scenePassNormal` for `temporalReproject` (it reads the packed attachment and decodes it with its `normalDecode` option, default `unpackRGBToNormal`; see `webgpu_postprocessing_ssr_stochastic`).
 - **Material-level MRT** (per-object value into a shared attachment): `material.mrtNode = mrt( { bloomIntensity: uniform( 1 ) } )`; the pass's own `mrt` must declare the same key with a default (`bloomIntensity: float( 0 )`) for objects without the material override. Read back with `material.mrtNode.get( 'bloomIntensity' ).value`.
 - OIT passes: custom MRT applies to the opaque default pass only.
 - Renderer-level: `renderer.setMRT( mrtNode )` / `getMRT()` exist for manual render-target work; with `pass()` use `passNode.setMRT`.
 
 ### Reading velocity
 
-`velocity` (TSL builtin, `VelocityNode`) stores per-pixel screen-space motion from previous/current model+camera matrices (updated per object after render). Required MRT input for `traa`, `taau`, `motionBlur`, `temporalReproject`, `ssr().setHistory(...)`. 
+`velocity` (TSL builtin, `VelocityNode`) stores per-pixel screen-space motion from previous/current model+camera matrices (updated per object after render). Required MRT input for `traa`, `taau`, `motionBlur`, `temporalReproject`, `temporalDenoise`. `reprojectedBeauty()` (r188, used by SSR and SSGI) needs `velocity: vec3( velocity, velocityViewZ )`: `velocityViewZ` is the change of view-space depth since the previous frame and must be written by the same material as `velocity`. 
 
 ---
 
@@ -196,7 +196,9 @@ const out = renderOutput( scenePass );            // or scenePass.renderOutput()
 renderPipeline.outputNode = fxaa( out );
 ```
 
-`renderOutput( color, toneMapping = null, outputColorSpace = null )` -> `RenderOutputNode`; `null` = use renderer values. Pass explicit `THREE.NoToneMapping` / `THREE.ACESFilmicToneMapping` etc. to override. `.setToneMapping( v )` exists on the node.
+`renderOutput( color, toneMapping = null, outputColorSpace = null, dithering = null )` -> `RenderOutputNode`; `null` = use renderer values. Pass explicit `THREE.NoToneMapping` / `THREE.ACESFilmicToneMapping` etc. to override. `.setToneMapping( v )` exists on the node.
+
+Dithering (r188): `renderer.dithering = true` (default `false`) adds ±0.5/255 screen-space noise after the color space conversion to hide banding in smooth gradients. The pipeline passes it to its `renderOutput`, and a change triggers a pipeline rebuild like `toneMapping` does. With a manual `renderOutput()` the renderer value is used unless you pass the fourth argument. `dither( color )` from `three/tsl` applies the same noise to any `vec4`: use it on the final color right before an 8-bit target.
 
 Which effects need what:
 
@@ -262,16 +264,17 @@ const aoPass = ao( depthNode, normalNode, camera );     // normalNode may be omi
 const aoPass2 = ssao( depthNode, normalNode, camera );
 ```
 
+- r188: standard and physical materials use multi-bounce ambient occlusion, which weakens AO on bright and metallic surfaces. To compensate raise GTAO `scale` or SSAO `intensity`.
 - GTAO props: `radius` (0.25), `thickness` (1), `scale` (1), `samples` (16, **assignment recompiles**), `resolutionScale` (default 1; `0.5` is fine), `useTemporalFiltering` (needs TRAA downstream, adds ghosting; if false you may need `denoise()`). `distanceExponent`, `distanceFallOff` **deprecated r186**.
 - SSAO props: `radius`, `samples`, `intensity`, `bias`, `blurEnabled`, `blurSharpness`, `resolutionScale`. Built-in depth-aware blur: self-denoised, cheaper, no TRAA needed. Pairs well with MSAA.
 - `aoPass.getTextureNode()`; AO is in `.r`.
 - **Apply to lighting, not as a multiply on the final image** (official approach, `webgpu_postprocessing_ao`):
 
 ```js
-const prePass = pass( scene, camera );
+const prePass = pass( scene, camera, { type: THREE.UnsignedByteType } );   // 8-bit normals (the `type` option needs r188)
 prePass.transparent = false;                       // transparents must not write AO depth/normal
 prePass.setMRT( mrt( { output: packNormalToRGB( normalView ), velocity } ) );
-prePass.getTexture( 'output' ).type = THREE.UnsignedByteType;
+prePass.getTexture( 'velocity' ).type = THREE.HalfFloatType;               // attachments copy the 8-bit type; velocity needs half float
 const prePassNormal = sample( ( uv ) => unpackRGBToNormal( prePass.getTextureNode().sample( uv ) ) );
 const prePassDepth  = prePass.getTextureNode( 'depth' );
 
@@ -282,63 +285,109 @@ renderPipeline.outputNode = traa( scenePass, prePassDepth, prePass.getTextureNod
 ```
 
   `builtinAOContext( aoNode )` multiplies only indirect lighting, so direct light is not darkened. Cheaper variant: composite `scenePass.mul( aoTex )` (darkens everything, incl. direct).
-- **GTAO + denoise** (non-temporal): `import { denoise } from '.../DenoiseNode.js'; const d = denoise( aoPass.getTextureNode(), depthNode, normalNode, camera )`. Props `depthPhi`, `lumaPhi`, `normalPhi`, `radius`, `index`. Takes raw AO texture (not beauty), depth node, normal node. Expensive; prefer `ssao` blur or GTAO + TRAA.
+- **GTAO + denoise** (non-temporal): `import { denoise, temporalDenoise } from '.../DenoiseNode.js'; const d = denoise( aoPass.getTextureNode(), { depth: depthNode, normal: normalNode, camera } )`. r188 replaced the node with an SVGF à-trous filter and changed the signature to `denoise( node, options )` (was `denoise( node, depthNode, normalNode, camera )`). Screen space needs `depth` and `camera` (throws without them); `normal` is optional (reconstructed from depth). Other options: `velocity`, `roughness`, `hitDistance`, `alpha` (alpha is a second signal, e.g. AO next to GI), `coverage`, `quality` (`'fast'` | `'quality'`), and `position` + `variance` for texture space (light maps). `temporalDenoise( node, options )` also accumulates in time and needs `velocity`. Props: `luminancePhi` (3), `normalPhi` (64), `planePhi` (0.2), `relativeNoise` (0.05), `maxFrames` (8, temporal), `iterations` (2), `autoUpdate`; result via `getTextureNode()`. The old `depthPhi`, `lumaPhi`, `radius`, `index` are gone. Takes the raw AO texture (not beauty). Expensive (desktop class); prefer `ssao` blur or GTAO + TRAA.
 - Stage order: AO must see depth+normals of opaque geometry only.
 
 ### 6.3 SSR `ssr()` L (stochastic mode: XL + denoise)
 
+**r188 refactor.** `ssr()` no longer returns a color that you add to the beauty. It outputs the reflected radiance premultiplied by its coverage (coverage in alpha, no BRDF applied). You feed that into the lighting of the beauty pass with `builtinIndirectSpecularContext()`: each material shades the reflection with its own BRDF and fills the uncovered part with its environment. SSR traces the previous frame's beauty through `reprojectedBeauty()`, so the order is pre-pass -> SSR -> beauty. Code written for r187 (`scenePassColor.add( ssrPass.rgb )`, `environmentNode`, `diffuseNode`, `setHistory()`) must be ported.
+
 ```js
+import { pass, mrt, normalView, metalness, roughness, velocity, velocityViewZ, sample, screenUV, vec2, vec3,
+         packNormalToOctahedral, unpackOctahedralToNormal, builtinIndirectSpecularContext } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
-const r = ssr( colorNode, depthNode, normalNode, options );
-renderPipeline.outputNode = scenePassColor.add( r.rgb );   // SSR outputs premultiplied color: ADD, do not mix
+import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
+const r = ssr( colorNode, depthNode, normalNode, options );   // colorNode = reprojectedBeauty( beautyPass, prePass )
 ```
 
-`options` (SSRNodeOptions): `stochastic=false`, `metalnessNode`, `roughnessNode`, `reflectNonMetals=false` (non-stochastic only), `environmentNode` (equirect HDR `Texture` with CPU `image.data`, e.g. from HDRLoader; **not** a PMREM cubemap), `envImportanceSampling=false`, `diffuseNode`, `binaryRefine=false`, `camera` (inferred from color pass).
+`options` (SSRNodeOptions): `stochastic=false`, `metalnessNode` (mirror mode: early-out for non-metals), `roughnessNode` (GGX sampling and blur level), `reflectNonMetals=false` (mirror mode only), `binaryRefine=false`, `camera`. The camera is inferred only when `colorNode` is a pass texture; with `reprojectedBeauty()` pass `camera` or the constructor throws. Removed in r188: `environmentNode`, `envImportanceSampling`, `diffuseNode`, `environmentIntensity`, `screenEdgeFadeBlack`, `setEnvMap()`, `setHistory()`.
 
-Uniforms: `quality` (0..1, 0.5 typical, keep low), `maxDistance`, `thickness`, `intensity`, `mirrorBias`, `maxLuminance`, `environmentIntensity` (default pi), `resolutionScale`. Compile-time (assignment recompiles): `binaryRefine`, `blurQuality` (1..3), `reflectNonMetals`, `stepExponent`, `screenEdgeFadeBlack`.
+Uniforms: `quality` (0..1, default 0.5, keep low), `maxDistance` (1), `thickness` (0.1), `intensity` (1), `mirrorBias` (0, stochastic), `maxLuminance` (10), `screenEdgeFade` (0.2 UV, stochastic only). `resolutionScale` is a plain number. Compile-time (assignment recompiles): `binaryRefine`, `blurQuality` (1..3, default 2, mirror mode), `reflectNonMetals`, `stepExponent` (default 2, stochastic). Outputs: `getTextureNode()`, `getBlurredTextureNode( roughnessNode )` (mirror mode only), `getHitDistanceNode()` (stochastic only).
 
-First-gen (basic) setup, from `webgpu_postprocessing_ssr`:
+Shared pre-pass and beauty pass (both modes), from `webgpu_postprocessing_ssr_mirror`:
 
 ```js
-scenePass.setMRT( mrt( { output, normal: packNormalToRGB( normalView ), metalrough: vec2( metalness, roughness ) } ) );
-scenePass.getTexture( 'normal' ).type = scenePass.getTexture( 'metalrough' ).type = THREE.UnsignedByteType;
-const mr = scenePass.getTextureNode( 'metalrough' );
-const ssrPass = ssr( scenePass.getTextureNode( 'output' ), scenePass.getTextureNode( 'depth' ), sceneNormal,
-                     { metalnessNode: mr.r, roughnessNode: mr.g } );
-renderPipeline.outputNode = smaa( scenePassColor.add( ssrPass.rgb ) );
+const prePass = pass( scene, camera ); prePass.transparent = false;
+prePass.setMRT( mrt( {
+  output: packNormalToOctahedral( normalView ),   // normals take the color attachment: the pre-pass computes no lighting
+  metalrough: vec2( metalness, roughness ),
+  velocity: vec3( velocity, velocityViewZ )        // reprojectedBeauty() reads velocityViewZ from .z
+} ) );
+const normalTexture = prePass.getTexture( 'output' );
+normalTexture.format = THREE.RGFormat;
+normalTexture.minFilter = normalTexture.magFilter = THREE.NearestFilter;   // octahedral normals cannot be filtered across their folds
+const metalRoughTexture = prePass.getTexture( 'metalrough' );
+metalRoughTexture.type = THREE.UnsignedByteType; metalRoughTexture.format = THREE.RGFormat;
+prePass.getTexture( 'velocity' ).format = THREE.RGBAFormat;
+
+const prePassNormal = prePass.getTextureNode(), prePassDepth = prePass.getTextureNode( 'depth' );
+const prePassVelocity = prePass.getTextureNode( 'velocity' ), prePassMetalRough = prePass.getTextureNode( 'metalrough' );
+const normalDecode = ( value ) => unpackOctahedralToNormal( value.rg );
+const sceneNormal = sample( ( uv ) => normalDecode( prePassNormal.sample( uv ) ) );
+
+const beautyPass = pass( scene, camera );          // defined before SSR: SSR traces its previous frame
+const beautyPassColor = beautyPass.getTextureNode( 'output' );
 ```
 
-Second-gen (stochastic GGX + temporal + denoise), from `webgpu_postprocessing_ssr_denoise`: MRT `output`, `diffuseColor: vec4(diffuseColor.rgb, materialMetalness)`, `normal: vec4(packNormalToRGB(normalView).rgb, materialRoughness)`, `velocity`; then
+First-gen (mirror ray + roughness blur), from `webgpu_postprocessing_ssr_mirror`:
 
 ```js
-ssrNode = ssr( color, depth, sceneNormal, { stochastic: true, diffuseNode, metalnessNode: diffuse.a, roughnessNode: normal.a, environmentNode: hdr } );
-temporalReprojectNode = temporalReproject( ssrNode, depth, normalTex, velocityTex, camera, { mode: 'specular', accumulate: false } );
-denoiseNode = recurrentDenoise( temporalReprojectNode, camera, { depth, normal: normalTex, raw: ssrNode, metalRoughness, mode: 'specular', accumulate: true } );
-denoiseNode.alphaSource = 'raylength';             // 'raylength' | 'ao' | 'none'
-ssrNode.setHistory( denoiseNode, velocityTex );    // multi-bounce reflections
+const reflection = ssr( reprojectedBeauty( beautyPass, prePass ), prePassDepth, sceneNormal,
+                        { camera, metalnessNode: prePassMetalRough.r } );
+// `roughness` here is the material's own roughness: each material picks its blur level
+beautyPass.contextNode = builtinIndirectSpecularContext( reflection.getBlurredTextureNode( roughness ).sample( screenUV ) );
+renderPipeline.outputNode = smaa( beautyPassColor );
+```
+
+Second-gen (stochastic GGX + temporal + denoise), from `webgpu_postprocessing_ssr_stochastic` (`webgpu_postprocessing_ssr_animation` is the same chain on an animated scene):
+
+```js
+// temporalReproject: TemporalReprojectNode.js, recurrentDenoise: RecurrentDenoiseNode.js (6.18)
+const ssrNode = ssr( reprojectedBeauty( beautyPass, prePass ), prePassDepth, sceneNormal,
+                     { camera, stochastic: true, roughnessNode: prePassMetalRough.g } );
+const hitDistance = ssrNode.getHitDistanceNode();
+const temporalReprojectNode = temporalReproject( ssrNode, prePassDepth, prePassNormal, prePassVelocity, camera,
+                     { mode: 'specular', accumulate: false, normalDecode, hitDistance } );
+const denoiseNode = recurrentDenoise( temporalReprojectNode, camera,
+                     { depth: prePassDepth, normal: sceneNormal, raw: ssrNode, hitDistance, metalRoughness: prePassMetalRough, mode: 'specular', accumulate: true } );
 temporalReprojectNode.setHistoryTexture( denoiseNode );
-final = scenePassColor.rgb.add( denoiseNode.rgb );
+beautyPass.contextNode = builtinIndirectSpecularContext( denoiseNode.getTextureNode().sample( screenUV ) );
+renderPipeline.outputNode = traa( beautyPassColor, prePassDepth, prePassVelocity, camera );
 ```
 
-  Feedback loop: history texture feeds the same chain; do not forget both `setHistory` / `setHistoryTexture`.
-- Needs `diffuseNode` for metals (f0 = albedo); do not pre-multiply by `(1 - metalness)` (comment in example).
-- Gotchas: SSR only reflects what is on screen; `screenEdgeFadeBlack` for indoor; transparents are not in depth.
+- Toggle at runtime: `beautyPass.contextNode = enabled ? ssrContext : null; beautyPass.needsUpdate = true; renderPipeline.needsUpdate = true`.
+- The beauty pass still holds the previous frame when SSR runs, so do not call `getPreviousTextureNode()` on it. `reprojectedBeauty()` works with `WebGPURenderer` only. Wrap it in `rtt()` when an effect samples it many times per pixel (SSGI does).
+- `builtinIndirectSpecularContext( specularNode )` takes a `vec4`: radiance in RGB, coverage in alpha. Materials with `transparent` enabled are skipped. Chain it with other contexts: `builtinAOContext( ao ).builtinIndirectSpecularContext( reflection )`.
+- Gotchas: SSR only reflects what is on screen; where coverage is 0 (miss, screen edge via `screenEdgeFade`) the material's environment shows, so set `scene.environment`; transparents are not in depth.
 
 ### 6.4 SSGI `ssgi()` XL
 
+r188: like SSR, SSGI traces the reprojected beauty of the previous frame before the beauty pass renders, and its result goes into the materials' lighting with `builtinIndirectDiffuseContext()` (replaces the r187 post composite `color * ao + diffuse * gi`; no `diffuseColor` attachment needed). From `webgpu_postprocessing_ssgi`:
+
 ```js
+import { pass, mrt, normalView, velocity, velocityViewZ, vec3, vec4, packNormalToRGB, unpackRGBToNormal, sample, screenUV, rtt, builtinIndirectDiffuseContext } from 'three/tsl';
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
-const gi = ssgi( beautyNode, depthNode, normalNode, camera );     // PerspectiveCamera
+import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
+
+const prePass = pass( scene, camera, { type: THREE.UnsignedByteType } );   // 8-bit normals
+prePass.setMRT( mrt( { output: packNormalToRGB( normalView ), velocity: vec3( velocity, velocityViewZ ) } ) );
+prePass.getTexture( 'velocity' ).type = THREE.HalfFloatType;               // attachments copy the 8-bit type; velocity needs half float
+const depth = prePass.getTextureNode( 'depth' ), velocityTex = prePass.getTextureNode( 'velocity' );
+const sceneNormal = sample( ( uv ) => unpackRGBToNormal( prePass.getTextureNode().sample( uv ) ) );
+
+const beautyPass = pass( scene, camera );                                   // defined before SSGI: SSGI traces its previous frame
+const gi = ssgi( rtt( reprojectedBeauty( beautyPass, prePass ) ), depth, sceneNormal, camera );   // PerspectiveCamera; rtt() caches the reprojection
 gi.sliceCount.value = 2; gi.stepCount.value = 8;                  // samples/pixel = slice * step * 2
-const ao = gi.getAONode(), g = gi.getGINode();
-const composite = vec4( add( scenePassColor.rgb.mul( ao ), scenePassDiffuse.rgb.mul( g.rgb ) ), scenePassColor.a );
-renderPipeline.outputNode = traa( composite, depth, velocity, camera );
+const aoTex = gi.getAONode(), giTex = gi.getGINode();
+// irradiance in RGB (GI * PI), coverage in alpha (complement of AO)
+beautyPass.contextNode = builtinIndirectDiffuseContext( vec4( giTex.sample( screenUV ).rgb.mul( Math.PI ), aoTex.sample( screenUV ).r.oneMinus() ) );
+renderPipeline.outputNode = traa( beautyPass.getTextureNode( 'output' ), depth, velocityTex, camera );
 ```
 
-- MRT: `output`, `diffuseColor` (RGBA8), `normal: packNormalToRGB(normalView)` (RGBA8), `velocity`. Composite formula above is the official one: AO multiplies beauty, GI is multiplied by diffuse albedo.
+- MRT (pre-pass): `output: packNormalToRGB( normalView )` (RGBA8), `velocity: vec3( velocity, velocityViewZ )`. `builtinIndirectDiffuseContext( diffuseNode )` takes a `vec4`: materials add the irradiance as is and scale their own occluded irradiance by one minus the coverage. Materials with `transparent` enabled are skipped. `builtinGIContext()` was removed in r188.
 - Uniforms: `sliceCount` (1..4), `stepCount` (1..32), `radius` (1..25), `thickness`, `giIntensity` (0..100), `aoIntensity` (0..4), `expFactor` (1..3), `backfaceLighting`, `useLinearThickness`, `useScreenSpaceSampling`. `useTemporalFiltering` (needs TRAA; otherwise needs manual denoise).
-- Newer denoise route: `temporalReproject` (`mode: 'diffuse'`) + `recurrentDenoise` (`mode: 'diffuse'`, `alphaSource: 'ao'`).
-- Disable MSAA on the pass when using TRAA (`scenePass.options.samples = 0`? see 8.1).
+- Denoise route (r188, `webgpu_postprocessing_ssgi_ballpool`): `temporalDenoise( vec4( giTex.rgb, aoTex.r ), { depth, normal: sceneNormal, camera, velocity: velocityTex, alpha: true } )` from `DenoiseNode.js`, then build the context from `denoiseNode.getTextureNode().sample( screenUV )` (GI in `.rgb`, AO in `.a`).
+- Disable MSAA on the pass when using TRAA: `pass( scene, camera, { samples: 0 } )` (see 8.1).
 
 ### 6.5 Screen-space shadows `sss()` M
 
@@ -404,7 +453,7 @@ FXAA chain: `outputColorTransform = false; outputNode = fxaa( renderOutput( scen
 | Grading | `bleach( color, opacity )` (`BleachBypass.js`), `sepia( color )` (`Sepia.js`); core TSL: `saturation`, `vibrance`, `hue`, `grayscale`, `luminance`, `cdl`, `posterize` | |
 | Dot screen | `dotScreen( input, angle = 1.57, scale = 1 )` | |
 | RGB shift | `rgbShift( input, amount = 0.005, angle = 0 )` | |
-| Chromatic aberration | `chromaticAberration( input, strength = 1.0, center = null, scale = 1.1 )` (`ChromaticAberrationNode.js`) | radial lens fringing; do after `renderOutput` |
+| Chromatic aberration | `chromaticAberration( input, strength = 1.0, center = null, scale = 1.1 )` (`ChromaticAberrationNode.js`) | radial lens fringing; do after `renderOutput`. Always pass `center` (e.g. `vec2( 0.5 )`): the `null` default throws in r188 |
 | Sobel | `sobel( renderOutput( scenePass ) )` | edges on display-referred color |
 | Bayer dither | `bayerDither( color, steps = 32 )`, `bayer16( uv )` from `three/addons/tsl/math/Bayer.js` | |
 | Pixelation | `pixelationPass( scene, camera, pixelSize = 6, normalEdgeStrength = 0.3, depthEdgeStrength = 0.4 )` | replaces `pass()`; example uses an orthographic camera; `pixelSize` is a plain number since r187 (nodes no longer accepted); set `pass.pixelSize = n` to change it at runtime |
@@ -418,7 +467,7 @@ FXAA chain: `outputColorTransform = false; outputNode = fxaa( renderOutput( scen
 
 | Function | Import | Signature | Notes |
 |---|---|---|---|
-| `gaussianBlur` | `GaussianBlurNode.js` | `( input, directionNode = null, sigma = 4, { premultipliedAlpha = false, resolutionScale = 1 } )` | two-pass separable; `directionNode` float/vec2 = radius scale. `premultipliedGaussianBlur()` helper exists. `.resolution` **deprecated**: use `resolutionScale` |
+| `gaussianBlur` | `GaussianBlurNode.js` | `( input, directionNode = null, sigma = 4, { premultipliedAlpha = false, resolutionScale = 1 } )` | two-pass separable; `directionNode` float/vec2 = radius scale. `premultipliedGaussianBlur()` is **deprecated** (r180, warns): use the `premultipliedAlpha: true` option. `.resolution` **deprecated**: use `resolutionScale` |
 | `bilateralBlur` | `BilateralBlurNode.js` | `( input, directionNode, sigma = 4, sigmaColor = 0.1 )` | edge-preserving |
 | `boxBlur` | `boxBlur.js` | `( tex, { size = 1, separation = 1, premultipliedAlpha } )` | cheap; Fn-style (returns node, no RT) |
 | `hashBlur` | `hashBlur.js` | `( tex, bluramount = 0.1, { repeats = 45, premultipliedAlpha } )` | stochastic, single pass; used for backdrop blur |
@@ -445,6 +494,11 @@ renderPipeline.outputNode = edges.add( scenePass );
 
 All replace `pass()` and are imported by name: `stereoPass( scene, camera )` (`StereoPassNode.js`, side-by-side, `.stereo` StereoCamera), `anaglyphPass( scene, camera )` (`AnaglyphPassNode.js`; `eyeSep` 0.064, `planeDistance` 0.5, `algorithm`, `colorMode`; exports `AnaglyphAlgorithm`, `AnaglyphColorMode`), `parallaxBarrierPass( scene, camera )` (`ParallaxBarrierPassNode.js`; `.stereo.eyeSep`). `StereoCompositePassNode` is the abstract base. Cost: 2 scene renders.
 
+`stereoPass()` gotchas (r188):
+- WebGPU backend: with a `Color` in `scene.background` the left eye comes out as plain background. Each eye render then clears the target, and that clear ignores the scissor, so the right eye wipes the left. Use `scene.backgroundNode = color( 0x202040 )` instead (both eyes render on both backends). The WebGL 2 backend is not affected.
+- `renderer.setClearColor()` does not reach the pass: with no background the target clears to black.
+- The `StereoCamera` reads `camera.matrixWorld`. A camera that is neither in the scene graph nor moved by controls needs `camera.updateMatrixWorld()` after you place it, or both eyes render from the origin.
+
 ### 6.13 Godrays `godrays()` L
 
 ```js
@@ -459,7 +513,7 @@ Uniforms: `raymarchSteps` (60), `density` (0.7), `maxDensity` (0.5), `distanceAt
 
 ### 6.14 Lens flare `lensflare()` and `LensflareMesh`
 
-`lensflare( bloomTextureNode, { ghostTint = vec3(1), threshold = 0.5, ghostSamples = 4, ghostSpacing = 0.25, ghostAttenuationFactor = 25, downSampleRatio = 4 } )()`; the example passes `{ threshold, ghostAttenuationFactor, ghostSpacing }` and **calls the returned node** (`lensflare(...)()`) - follow the example. Requires a bloom pass (best on emissive MRT), then `outputPass.add( bloomPass ).add( gaussianBlur( flarePass, 8 ) )`. Distinct from the object `LensflareMesh` (`three/addons/objects/LensflareMesh.js`, example `webgpu_lensflares`), which is an in-scene mesh.
+`lensflare( bloomTextureNode, { ghostTint = vec3(1), threshold = 0.5, ghostSamples = 4, ghostSpacing = 0.25, ghostAttenuationFactor = 25, downSampleRatio = 4 } )` returns a `LensflareNode` (use it directly, it is not callable); the example passes `{ threshold, ghostAttenuationFactor, ghostSpacing }`. Requires a bloom pass (best on emissive MRT), then `outputPass.add( bloomPass ).add( gaussianBlur( flarePass, 8 ) )`. Distinct from the object `LensflareMesh` (`three/addons/objects/LensflareMesh.js`, example `webgpu_lensflares`), which is an in-scene mesh.
 
 ### 6.15 Motion blur
 
@@ -481,15 +535,15 @@ Fn-style (no RT). Linear space. Place after DOF/TRAA, before tone map. With TRAA
 
 ```js
 const ao = giPass.getAONode(), gi = giPass.getGINode();
-scenePass.contextNode = builtinGIContext( ao.sample( screenUV ).r, gi.sample( screenUV ).rgb );
+scenePass.contextNode = builtinIndirectDiffuseContext( vec4( gi.sample( screenUV ).rgb, ao.sample( screenUV ).r.oneMinus() ) );   // irradiance in RGB, coverage (1 - AO) in alpha
 renderPipeline.outputNode = traa( scenePass, prePassDepth, prePassVelocity, camera );
 ```
 
-`giPass.volume.stepScale` / `.maxDistance` uniforms, `giPass.bounces` (0..2), `useTemporalFiltering`. `builtinGIContext( aoNode, giNode )` is the GI counterpart of `builtinAOContext`.
+`giPass.volume.stepScale` / `.maxDistance` uniforms, `giPass.bounces` (0..2), `useTemporalFiltering`. `builtinIndirectDiffuseContext( diffuseNode )` (r188, `three/tsl`) is the GI counterpart of `builtinAOContext`; it replaces `builtinGIContext( aoNode, giNode )`, removed in r188.
 
 ### 6.18 Other nodes in `tsl/display`
 
-`ImportanceSampledEnvironment.js` (CDF-sampled env for SSR), `TemporalReprojectNode.js` (`temporalReproject( beauty, depth, normal, velocity, camera, { mode='diffuse'|'specular', accumulate=false, hitPointReprojection } )`, `.setHistoryTexture()`), `RecurrentDenoiseNode.js` (`recurrentDenoise( input, camera, { depth, normal, metalRoughness, diffuse, raw, mode, accumulate=true } )`, `.alphaSource`, `.getRenderTarget()`).
+`ReprojectedBeautyNode.js` (r188: `reprojectedBeauty( beautyPass, prePass )`, previous-frame beauty reprojected into the current frame for SSR/SSGI; RGB color, alpha history support; see 6.3), `TemporalReprojectNode.js` (`temporalReproject( beauty, depth, normal, velocity, camera, { mode='diffuse'|'specular', accumulate=false, hitPointReprojection, normalDecode, hitDistance } )`, `.setHistoryTexture( recurrentDenoiseNode )`, `.getFrameWeightNode()`; uniforms `maxFrames` (32), `clampIntensity`, `flickerSuppression`, `hitPointReprojection`), `RecurrentDenoiseNode.js` (`recurrentDenoise( input, camera, { depth, normal, metalRoughness, diffuse, raw, hitDistance, mode, accumulate=true } )`, `.alphaSource` (`'ao'` | `'none'`; `'raylength'` was removed in r188, pass `hitDistance` instead), `.getTextureNode()`, `.getRenderTarget()`). `ImportanceSampledEnvironment.js` was removed in r188.
 
 ---
 
@@ -513,7 +567,7 @@ Core TSL blend helpers (`three/tsl`): `blendBurn`, `blendDodge`, `blendScreen`, 
 ### 7.2 Custom effect with `Fn`
 
 ```js
-import { Fn, vec4, screenUV, float } from 'three/tsl';
+import { Fn, vec2, vec4, screenUV, uniform } from 'three/tsl';
 const myEffect = ( input, amount ) => Fn( () => {
   const c = input.sample( screenUV );                       // TextureNode.sample( uv ): custom UV
   const d = input.sample( screenUV.add( vec2( 0.002, 0 ).mul( amount ) ) );
@@ -584,7 +638,8 @@ renderPipeline.outputNode = sharpen( t.getTextureNode(), 0.5 );
 ```
 [A] pre-pass (opaque only): normal (RGBA8) + velocity          -> depth/normal/velocity for AO, SSR, TRAA
 [B] beauty pass: output (+ emissive MRT), contextNode = builtinAOContext( GTAO )
-[C] SSR add          [D] bloom (emissive) add       [E] DOF
+[C] SSR (r188: not an add; runs before [B] and joins its contextNode via builtinIndirectSpecularContext, see 6.3)
+[D] bloom (emissive) add       [E] DOF
 [F] motion blur      [G] TRAA (resolves GTAO/SSR/SSGI noise)
 -- renderOutput (tone map + sRGB) --
 [H] lut3D grade      [I] film grain + vignette      [J] (FXAA only if TRAA is not used)
@@ -600,9 +655,9 @@ Rationale:
 - FXAA/SMAA are alternatives to TRAA: SMAA before tone map (linear), FXAA after (sRGB). Do not stack TRAA + FXAA.
 
 ```js
-const prePass = pass( scene, camera ); prePass.transparent = false;
+const prePass = pass( scene, camera, { type: THREE.UnsignedByteType } ); prePass.transparent = false;
 prePass.setMRT( mrt( { output: packNormalToRGB( normalView ), velocity } ) );
-prePass.getTexture( 'output' ).type = THREE.UnsignedByteType;
+prePass.getTexture( 'velocity' ).type = THREE.HalfFloatType;
 const normal = sample( uv => unpackRGBToNormal( prePass.getTextureNode().sample( uv ) ) );
 const depth = prePass.getTextureNode( 'depth' ), vel = prePass.getTextureNode( 'velocity' );
 
@@ -650,25 +705,23 @@ Cost control: AO `resolutionScale 0.5`; SSR `quality 0.25`, `maxDistance` small,
 - `getTextureNode( 'depth' )` is not linear. Use `getViewZNode()` for `dof()`, `getLinearDepthNode()` for visualization.
 - MRT order: call `setMRT` before building consumers (and before `compileAsync`). Unused keys are skipped.
 - Packed normals (`packNormalToRGB`) must be unpacked with `sample( uv => unpackRGBToNormal( tex.sample( uv ) ) )` before feeding AO/SSR/SSGI.
-- `scenePass.getTexture( 'x' ).type = UnsignedByteType` must be set before first render.
+- `scenePass.getTexture( 'x' ).type = UnsignedByteType` must be set before first render. It has no effect on `'output'`: the pass resets that type on setup, use `pass( scene, camera, { type } )` (r188).
 - Transparents are not in depth/normals; AO/SSR/SSGI ignore them. Set pre-pass `transparent = false`. Use `oitPass` for correct blending.
 - MSAA + TRAA/TAAU conflict; with FSR1 use MSAA or SMAA on the low-res source.
-- `ssr`: add `.rgb` to beauty; environment must be equirect with CPU data, not PMREM.
+- `ssr` (r188): do not add it to the beauty. Trace `reprojectedBeauty( beautyPass, prePass )`, pass `camera`, and set `beautyPass.contextNode = builtinIndirectSpecularContext( ... )`. `ssgi` and `vxgi` use `builtinIndirectDiffuseContext( vec4( gi, 1 - ao ) )`; `builtinGIContext` no longer exists.
 - `ssgi`/`ao` `useTemporalFiltering = true` requires TRAA in the chain.
 - Changing `samples` on GTAO or compile-time SSR flags recompiles shaders (hitch); do not animate them.
 - `bloom()` returns glow only; add it. Bloom of whole beauty also blooms `scene.background`.
-- `lensflare( ... )()` is called once more in the example; copy the example's usage.
 - Cleanup: dispose effects (`node.dispose()`), `renderPipeline.dispose()`, and the pass (`scenePass.dispose()`) when tearing down; effect swapping leaks RTs otherwise.
-- Still deprecated in r187 (checked in source): `PostProcessing` (use `RenderPipeline`), `renderAsync()`, `PassNode.setResolution/getResolution`, `GaussianBlurNode.resolution`, `GTAONode.distanceExponent/distanceFallOff`.
-- `getViewZNode`/`getLinearDepthNode` are built with perspective-depth formulas (source has a TODO for ortho); assume perspective cameras.
+- Still deprecated in r188 (checked in source): `PostProcessing` (use `RenderPipeline`), `renderAsync()`, `PassNode.setResolution/getResolution`, `GaussianBlurNode.resolution`, `GTAONode.distanceExponent/distanceFallOff`.
+- `getViewZNode` uses `depthToViewZ()` since r188 and handles perspective and orthographic cameras; before r188 it assumed a perspective camera.
 
 ## 11. Doc gaps found
 
-- TSL Guide `54-pass.md` lists `pass.getDepthNode()` which does not exist in r187 PassNode.
+- TSL Guide `54-pass.md` lists `pass.getDepthNode()` which does not exist in r188 PassNode.
 - TSL Guide `56-post-processing.md` shows `sharpen` default 0.5 vs API/source 0.2; `smaa(node)` documented with an `options` param that the source does not have; `afterImage` damp shown default 0.96 (consistent), `film( node, intensity, uvNode )` OK.
 - `vxgi()` factory exists in source (`examples/jsm/lighting/vxgi/VXGINode.js`) but is absent from the VXGINode API page.
-- No example for `film`, `bleach`, `sepia`, `denoise` (non-temporal), `depthAwareBlur`, `bilateralBlur` standalone, `ImportanceSampledEnvironment`.
-- `LensflareNode` API page does not mention the trailing call `lensflare(...)()` used in the example.
+- No example for `film`, `bleach`, `sepia`, `depthAwareBlur`, `bilateralBlur` standalone, `dither`. `denoise` is only shown on a light map (`webgpu_baking_lightmap`), `temporalDenoise` in `webgpu_postprocessing_ssgi_ballpool`.
 - `PassNode.md` code example still names the variable `postProcessing = new RenderPipeline(...)`.
 - Selective bloom by layers is not an official example (derived from `setLayers`).
 
@@ -677,4 +730,4 @@ Cost control: AO `resolutionScale 0.5`; SSR `quality 0.25`, `maxDistance` small,
 - `tsl-guide/54-pass.md`, `55-mrt.md`, `56-post-processing.md`, `57-output-color-transform.md`, `58-rtt.md`, `67-blend-modes.md`, `68-color-adjustments.md`, `47-viewport.md`, `65-packing.md`
 - `tsl-reference.md` (function-level reference)
 - `examples-webgpu.md` (catalog of all webgpu examples, postprocessing group)
-- API pages: `RenderPipeline.md`, `PassNode.md`, `MRTNode.md`, `RenderOutputNode.md`, `BloomNode.md`, `GTAONode.md`, `SSRNode.md`, `SSGINode.md`, `TRAANode.md`
+- API pages: `RenderPipeline.md`, `PassNode.md`, `MRTNode.md`, `RenderOutputNode.md`, `BloomNode.md`, `GTAONode.md`, `SSRNode.md`, `ReprojectedBeautyNode.md`, `DenoiseNode.md`, `SSGINode.md`, `TRAANode.md`

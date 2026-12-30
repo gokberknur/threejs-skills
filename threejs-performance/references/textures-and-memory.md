@@ -1,4 +1,4 @@
-# Textures, GPU Memory and Allocation Discipline (three.js r187)
+# Textures, GPU Memory and Allocation Discipline (three.js r188)
 
 ## When to read this
 
@@ -45,7 +45,7 @@ bytes = width * height * bytesPerTexel * (generateMipmaps ? 4/3 : 1)
 Verify at runtime:
 
 - WebGLRenderer: `renderer.info.memory.textures` (count only).
-- WebGPURenderer: `renderer.info.memory.texturesSize` and `.total` in bytes, plus `.attributesSize`, `.uniformBuffersSize`, `.programs` and render target counts.
+- WebGPURenderer: `renderer.info.memory.texturesSize` and `.total` in bytes, plus `.attributesSize`, `.uniformBuffersSize`, `.programs` and render target counts. Since r188 `renderer.info.resources` is a `Set` of `{ type, name, size, creator }`, one entry per tracked GPU resource: sort it by `size` to find the largest ones (`creator` is the stack of render or compute calls that created the resource, or `null`).
 - Inspector Memory tab (WebGPU): `examples/jsm/inspector/tabs/Memory.js`.
 
 Rule: shrink dimensions, not just file size. Choose the lowest resolution that looks acceptable at the largest on-screen size the texture will have (texel density). Typical budgets (rule of thumb): mobile total texture memory a few hundred MB at most; iOS Safari kills tabs aggressively, so aim lower.
@@ -191,7 +191,7 @@ CPU-side image memory: the decoded HTMLImageElement / bitmap remains in RAM afte
 
 ## 7. Video textures
 
-`VideoTexture(video)` re-uploads the current frame to the GPU on each new video frame. In r187 it uses `video.requestVideoFrameCallback` when available (flagging `needsUpdate` only on actual new frames), otherwise polls `update()` each render.
+`VideoTexture(video)` re-uploads the current frame to the GPU on each new video frame. In r188 it uses `video.requestVideoFrameCallback` when available (flagging `needsUpdate` only on actual new frames), otherwise polls `update()` each render.
 
 Costs:
 
@@ -246,12 +246,12 @@ Rules:
 - Generate once, reuse for all materials via `scene.environment` rather than setting `material.envMap` on every material.
 - Output size follows the input since r187 (`PMREMGenerator.md`): equirect face size = image width / 4, cube face size = input face size, both rounded down to a power of two and at least 256. So a 1024 x 512 equirect gives 256 faces, and a 4096 x 2048 one gives 1024 faces (16x the VRAM of 256). Pick the source width for the reflection sharpness you need; use a high-resolution source for `scene.background` separately if only the backdrop must be sharp.
 - `fromScene(scene, sigma, near, far, { size, position })` renders a scene into a PMREM (default `size` 256), useful for procedural skies: it re-renders the scene 6 times; call once or rarely.
-- `PMREMGenerator` is documented as "static": one instance is enough, and disposing one makes any others unusable.
+- One `PMREMGenerator` instance is enough: reuse it for every environment and `dispose()` it when done. The PMREMs it returned belong to you and are not disposed with it (`PMREMGenerator.md`).
 - Dispose the old PMREM render target when swapping environments (`oldRT.dispose()`).
 - WebGPURenderer does the equivalent internally (`src/nodes/pmrem`); you assign `scene.environment` with an equirect/cube texture and the renderer generates and caches it. The manual notes that such internally created textures can still appear in `renderer.info.memory` after a scene cleanup; they are reused, not leaked.
-- `scene.backgroundBlurriness > 0` makes the renderer run the background texture through PMREM as well (`WebGLBackground.js`: `usePMREM`): an extra conversion for the background; leave at 0 if you do not need a blurred sky.
+- `scene.backgroundBlurriness > 0` makes WebGLRenderer bake a separate blurred cube map of the background (r188: internal `BackgroundBlurGenerator`, faces of 16 to 256 px; before r188 the background went through PMREM). `WebGLBackground.js` bakes it again whenever the background or the blurriness changes, so do not animate `backgroundBlurriness` every frame; leave it at 0 if you do not need a blurred sky.
 - Environment intensity and rotation (`scene.environmentIntensity`, `environmentRotation`) are free uniforms.
-- `LightProbe` (spherical harmonics) is a far cheaper diffuse-only ambient than a PMREM if you do not need specular reflections.
+- `LightProbe` is deprecated in r188 and no longer contributes to lighting, so it is not a cheap ambient any more. Without a PMREM use `AmbientLight` / `HemisphereLight`; for baked local irradiance use a `LightProbeGrid` (`LightProbeGridWebGL` with WebGLRenderer).
 
 ---
 

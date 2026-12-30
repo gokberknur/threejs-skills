@@ -1,8 +1,8 @@
-# three.js versions and migration (target: r187, three@0.187.0)
+# three.js versions and migration (target: r188, three@0.188.0)
 
 ## When to read this
 
-Read this before writing or reviewing any three.js code, before suggesting install or CDN snippets, and whenever existing code or a tutorial uses an API you do not recognise. It tells you which release is current, how the package is laid out, which patterns are outdated (with the revision that changed them), and what is coming in r188. Sources: the official Migration Guide wiki, `docs/llms.txt`, and the r186 checkout, re-checked for r187 (`package.json` exports identical; `src/Three.Legacy.js` still empty; `package.json`, `src/`, `build/`, `examples/jsm/`). Where the migration guide and `src/` disagree, `src/` is stated explicitly.
+Read this before writing or reviewing any three.js code, before suggesting install or CDN snippets, and whenever existing code or a tutorial uses an API you do not recognise. It tells you which release is current, how the package is laid out, which patterns are outdated (with the revision that changed them), and what is coming in r189. Sources: the official Migration Guide wiki, `docs/llms.txt`, and the r186 checkout, re-checked for r187 and r188 (`package.json` exports identical; `src/Three.Legacy.js` still empty; `package.json`, `src/`, `build/`, `examples/jsm/`). Where the migration guide and `src/` disagree, `src/` is stated explicitly.
 
 ## Contents
 
@@ -10,36 +10,36 @@ Read this before writing or reviewing any three.js code, before suggesting insta
 2. Package layout: exports map, build files, bundlers, types
 3. CDN import maps
 4. Outdated patterns to never emit (old -> modern)
-5. Still-deprecated names in r187 (warn vs gone)
-6. Per-revision changelog r187 -> r150
+5. Still-deprecated names in r188 (warn vs gone)
+6. Per-revision changelog r188 -> r150
 7. Notable changes before r150
-8. r187 -> r188 upcoming changes (in development)
-9. Release highlights r185 to r187
+8. r188 -> r189 upcoming changes (in development)
+9. Release highlights r185 to r188
 10. See also
 
 ---
 
 ## 1. Version facts
 
-- Current stable: r187, npm `three@0.187.0` (`package.json` "version": "0.187.0", released 2026-10-30). Always write "0.187.x" when speaking generally; pin `0.187.0` in snippets.
-- In development: r188 (the Migration Guide already has a "187 -> 188" section).
+- Current stable: r188, npm `three@0.188.0` (`package.json` "version": "0.188.0", `r188` tag dated 2026-12-21). Always write "0.188.x" when speaking generally; pin `0.188.0` in snippets.
+- In development: r189 (the Migration Guide already has a "188 -> 189" section).
 - Release cadence: roughly one release per month; revision numbers are integers (r186, r187, r188), npm versions are `0.<rev>.<patch>`.
 - Deprecation window: "deprecation warnings last for 10 releases" (top of the Migration Guide). Update old projects in increments of 10 revisions. Since r141 "Legacy code is going to be removed from the core after ten releases".
-- Revision string: `export const REVISION = '187';` in `src/constants.js`. Available as `THREE.REVISION` or `import { REVISION } from 'three'`.
+- Revision string: `export const REVISION = '188';` in `src/constants.js`. Available as `THREE.REVISION` or `import { REVISION } from 'three'`.
 - Check installed version:
   - `npm ls three`
   - `node -e "import('three').then(m => console.log(m.REVISION))"`
   - in the browser: `console.log(THREE.REVISION)` or `import { REVISION } from 'three'`.
-- Rule: write r187 code. When the user's project pins an older version, read section 6 for the revision where each API changed and match their version.
+- Rule: write r188 code. When the user's project pins an older version, read section 6 for the revision where each API changed and match their version.
 
 ## 2. Package layout
 
-### package.json facts (r186, unchanged in r187)
+### package.json facts (r186, unchanged through r188)
 
 - `"type": "module"`, `"main": "./build/three.cjs"`, `"module": "./build/three.module.js"`.
 - `"sideEffects": ["./src/nodes/**/*"]` (everything else is tree-shakeable).
 - `"files"`: `build`, `examples/jsm`, `LICENSE`, `package.json`, `README.md`, `src`.
-- No `types` field and no `@types` dependency: types are NOT bundled. Install `@types/three` (maintained at https://github.com/three-types/three-ts-types; the Migration Guide r125 -> r126 entry says declaration files moved there). Match `@types/three` minor to the three revision (e.g. `@types/three@0.187.x`) - this matching convention is not stated in the sources, verify on npm.
+- No `types` field and no `@types` dependency: types are NOT bundled. Install `@types/three` (maintained at https://github.com/three-types/three-ts-types; the Migration Guide r125 -> r126 entry says declaration files moved there). Match `@types/three` minor to the three revision (e.g. `@types/three@0.188.x`) - this matching convention is not stated in the sources, verify on npm.
 
 ### exports map (complete)
 
@@ -59,15 +59,15 @@ Not exported: `three/build/*`, `three/examples/js/*` (removed r148). `three/webg
 
 Prefer `three/addons/...` over `three/examples/jsm/...` in new code (the llms.txt and docs use `three/addons/`).
 
-### Build files in `build/` (r186 checkout)
+### Build files in `build/` (r188 checkout)
 
 | File | Source entry | What it is |
 |---|---|---|
-| `three.module.js` | `src/Three.js` | WebGL build: `export * from './Three.Core.js'` plus `WebGLRenderer`, `WebGLCubeRenderTarget`, `ShaderLib`, `UniformsLib`, `UniformsUtils`, `ShaderChunk`, `PMREMGenerator`, `WebGLUtils`. Small (~660 KB unminified) because it imports `three.core.js`. |
+| `three.module.js` | `src/Three.js` | WebGL build: `export * from './Three.Core.js'` plus `WebGLRenderer`, `WebGLCubeRenderTarget`, `ShaderLib`, `UniformsLib`, `UniformsUtils`, `ShaderChunk`, `PMREMGenerator`, `WebGLUtils`. Small (~675 KB unminified) because it imports `three.core.js`. |
 | `three.core.js` | `src/Three.Core.js` | Renderer-independent core (Object3D, geometries, materials, math, loaders, `Timer`, `Clock`, `REVISION`...). Shared by `three.module.js` and `three.webgpu.js`. |
-| `three.webgpu.js` | `src/Three.WebGPU.js` | `export * from './Three.Core.js'` + `NodeMaterials` + `WebGPURenderer`, `WebGPUBackend`, `WebGLBackend` (fallback), `Renderer`, `Backend`, `Lighting`, `BundleGroup`, `QuadMesh`, its own `PMREMGenerator`, `RenderPipeline`, `DirectRenderPipeline`, `PostProcessing`, `ReadbackBuffer`, `RendererUtils`, `CubeRenderTarget`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `IESSpotLight`, `ProjectorLight`, `NodeLoader`, `NodeObjectLoader` and node classes. |
-| `three.webgpu.nodes.js` | `src/Three.WebGPU.Nodes.js` | Variant with `WebGPURenderer` from `WebGPURenderer.Nodes.js` (node-only, no WebGL-GLSL path). Not in the exports map; only reachable via a deep path. Do not recommend. |
-| `three.tsl.js` | `src/Three.TSL.js` | Flat re-export of TSL functions (`float`, `vec3`, `texture`, `uv`, `Fn`, `uniform`, ...). Imports from `three/webgpu`. |
+| `three.webgpu.js` | `src/Three.WebGPU.js` | `export * from './Three.Core.js'` + `NodeMaterials` + `WebGPURenderer`, `WebGPUBackend`, `WebGLBackend` (fallback), `Renderer`, `Backend`, `Lighting`, `BundleGroup`, `QuadMesh`, its own `PMREMGenerator`, `RenderPipeline`, `DirectRenderPipeline`, `PostProcessing`, `ReadbackBuffer`, `RendererUtils`, `CubeRenderTarget`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `IESSpotLight`, `ProjectorLight`, `NodeLoader`, `NodeObjectLoader`, `GPUTimer` (r188) and node classes. Since r188 it imports the TSL/node code from `./three.nodes.js`. |
+| `three.nodes.js` | `src/Three.Nodes.js` | New in r188: shared chunk with the TSL functions and node code (~1.1 MB), imported by `three.webgpu.js` and `three.tsl.js` through the relative path `./three.nodes.js`. Not in the exports map; never import it directly. The node-only variant build `three.webgpu.nodes.js` (`src/Three.WebGPU.Nodes.js`) was removed in r188 (#35668, #35670). |
+| `three.tsl.js` | `src/Three.TSL.js` | Flat re-export of TSL functions (`float`, `vec3`, `texture`, `uv`, `Fn`, `uniform`, ...). Since r188 a thin file (~10 KB) that re-exports from `./three.nodes.js`. |
 | `three.cjs` | (hand-written shim) | Deprecated CommonJS shim. It emits `process.emitWarning(... code: 'THREE_CJS_DEPRECATED')` and does `module.exports = require('./three.module.js')` (require(esm)). Header: "three is ESM-only going forward ... will be removed in a future release." |
 
 Absent in r186: `three.js`, `three.min.js`, `three.module.min.js` (the UMD builds `build/three.js` / `build/three.min.js` were deprecated r150 and removed r161). Do not emit `<script src=".../three.min.js">`.
@@ -77,7 +77,7 @@ Absent in r186: `three.js`, `three.min.js`, `three.module.min.js` (the UMD build
 - Vite, webpack, esbuild, Rollup, Parcel: use the `import` condition -> `three.module.js` (+ `three.core.js`). `require()` hits the deprecated `three.cjs`.
 - `three` and `three/webgpu` both `export *` from the same `three.core.js`. In a bundler this resolves to one module instance only if both entries are loaded from the same installed package. Do not mix `three/src/*` imports or a second installed copy with the build files, or core classes (e.g. `Object3D`, `Color`) get duplicated and `instanceof` checks break.
 - WebGPU apps: import everything from `three/webgpu` (it re-exports all of core) - do NOT also `import * as THREE from 'three'` in the same app; `three/webgpu` already contains the core and its own `PMREMGenerator`. TSL functions from `three/tsl`.
-- In `three.tsl.js` build config `external: ['three/webgpu']` (rollup.config.js), so `three/tsl` and `three/webgpu` must resolve to the same package copy (in an import map, map both).
+- Since r188 `three.tsl.js` and `three.webgpu.js` both import the shared chunk `./three.nodes.js` by relative path (one rollup build, no `external`), so `three/tsl` and `three/webgpu` must resolve to the same package copy and the same `build/` directory (in an import map, map both to the same version). A second copy logs `WARNING: Multiple instances of TSL being imported.`
 - Addons (`three/addons/*`) import the bare specifier `three` (since r128: "ES6 modules in `examples/jsm` now import using the bare specifier `three`"). WebGPU-only addons import `three/webgpu` / `three/tsl`. An import map (browser) or bundler alias must resolve these.
 - esbuild-style bundlers require file extensions for `examples/jsm` and `examples/fonts` imports (r137): always write `.js`.
 - ESM only: CommonJS (`three.cjs`) is deprecated in r186 (see header above; the Migration Guide gives no revision for this). Use `import`, set `"type": "module"` or use a bundler.
@@ -86,7 +86,7 @@ Absent in r186: `three.js`, `three.min.js`, `three.module.min.js` (the UMD build
 
 ## 3. CDN import maps
 
-The official `llms.txt` pattern (it pins `0.187.0`, the current npm latest). Pin an exact version; never use unversioned `three` URLs.
+The official `llms.txt` pattern (it pins `0.188.0`, the current npm latest). Pin an exact version; never use unversioned `three` URLs.
 
 ### WebGL (default)
 
@@ -94,8 +94,8 @@ The official `llms.txt` pattern (it pins `0.187.0`, the current npm latest). Pin
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
   }
 }
 </script>
@@ -111,14 +111,14 @@ unpkg equivalent:
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+    "three": "https://unpkg.com/three@0.188.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.188.0/examples/jsm/"
   }
 }
 </script>
 ```
 
-Important: `three.module.js` imports `./three.core.js` by relative path, so the CDN directory structure must be preserved (jsdelivr/unpkg do this). Do not copy only `three.module.js` to your own server.
+Important: `three.module.js` imports `./three.core.js` by relative path, and since r188 `three.webgpu.js` and `three.tsl.js` also import `./three.nodes.js`, so the CDN directory structure must be preserved (jsdelivr/unpkg do this). Do not copy only `three.module.js` (or only `three.webgpu.js`) to your own server.
 
 ### WebGPU + TSL variant
 
@@ -126,10 +126,10 @@ Important: `three.module.js` imports `./three.core.js` by relative path, so the 
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
-    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
-    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
   }
 }
 </script>
@@ -141,7 +141,7 @@ await renderer.init();
 </script>
 ```
 
-The `"three"` key mapped to `three.webgpu.js` is a safe pattern so addons that `import ... from 'three'` share the same module (and the same core) as the app; this mapping is the common approach in the official WebGPU examples but is not spelled out in `llms.txt` - verify if unsure. Mapping `three` to `three.module.js` AND `three/webgpu` to `three.webgpu.js` also works but then addons get a different `THREE` instance from your `WebGPURenderer` code, which breaks `instanceof` checks on shared classes only if core is duplicated; both builds load the same `three.core.js` URL so browsers dedupe it.
+The `"three"` key mapped to `three.webgpu.js` is a safe pattern so addons that `import ... from 'three'` share the same module (and the same core) as the app; the r188 `llms.txt` shows exactly this import map for WebGPURenderer pages. Mapping `three` to `three.module.js` AND `three/webgpu` to `three.webgpu.js` also works but then addons get a different `THREE` instance from your `WebGPURenderer` code, which breaks `instanceof` checks on shared classes only if core is duplicated; both builds load the same `three.core.js` URL so browsers dedupe it.
 
 Notes:
 - Import-map-required since r137: "The ES6 import of three.js and examples/jsm modules in web sites now requires the usage of an import map to resolve the `three` bare import specifier."
@@ -152,7 +152,7 @@ Notes:
 
 Format: Old -> Modern (revision of change, per Migration Guide unless noted).
 
-| Old (never emit) | Modern (r187) | Rev |
+| Old (never emit) | Modern (r188) | Rev |
 |---|---|---|
 | `<script src=".../three.min.js">` / `build/three.js` / cdnjs `r128` | Import map + `<script type="module">` | deprecated r150, removed r161 |
 | `examples/js/...` scripts, `THREE.OrbitControls` globals | `import { OrbitControls } from 'three/addons/controls/OrbitControls.js'` | removed r148 |
@@ -166,7 +166,7 @@ Format: Old -> Modern (revision of change, per Migration Guide unless noted).
 | `renderer.physicallyCorrectLights = true` | removed; `useLegacyLights = false` r150; legacy lights removed afterwards. Light intensity is physical (candela/lux) | r150, r155 |
 | `renderer.useLegacyLights = ...` | Do not set. Default `false` since r155 and deprecated. Tune intensities for physical units (point/spot in candela, `decay = 2`) | r155 |
 | `renderer.gammaOutput`, `gammaInput`, `gammaFactor`, `GammaEncoding` | `outputColorSpace`, `texture.colorSpace`; gamma pass if needed | gammaInput/Output removed r112, gammaFactor r136 |
-| `GammaCorrectionShader` / `ShaderPass(GammaCorrectionShader)` at end of EffectComposer | `OutputPass` (tone mapping + colour-space conversion, reads renderer settings, no ctor params) | r153/r155 |
+| `GammaCorrectionShader` / `ShaderPass(GammaCorrectionShader)` at end of EffectComposer | `OutputPass` (tone mapping + colour-space conversion, reads renderer settings, no ctor params), or `WebGLRenderer.setEffects()` | r153/r155; shader file removed r188 |
 | `new EffectComposer` with `UnsignedByteType` render targets | Default composer target is `HalfFloatType` since r153 | r153 |
 | `AdaptiveToneMappingPass` | `OutputPass` | removed r153 |
 | `scene.add( transformControls )` | `scene.add( transformControls.getHelper() )` (TransformControls extends `Controls`) | r169 |
@@ -223,7 +223,8 @@ Format: Old -> Modern (revision of change, per Migration Guide unless noted).
 | `renderer.library.addLight( CustomLightNode, CustomLight )` | `CustomLight.registerNode( CustomLightNode )` (e.g. `SunLight.registerNode( SunLightNode )`) | r187 |
 | `light.decay = 1` assumption | `PointLight`/`SpotLight` default `decay = 2` (physical) | r147 |
 | `Scene.autoUpdate` | `Object3D.matrixWorldAutoUpdate` | r144 |
-| `Object3D.DefaultUp`, `DefaultMatrixAutoUpdate`, `Euler.DefaultOrder` | `Object3D.DEFAULT_UP`, `DEFAULT_MATRIX_AUTO_UPDATE`, `DEFAULT_MATRIX_WORLD_AUTO_UPDATE`, `Euler.DEFAULT_ORDER` | r149 |
+| `Object3D.DefaultUp`, `Euler.DefaultOrder` | `Object3D.DEFAULT_UP`, `Euler.DEFAULT_ORDER` | r149 |
+| `Object3D.DefaultMatrixAutoUpdate`, `Object3D.DEFAULT_MATRIX_AUTO_UPDATE`, `DEFAULT_MATRIX_WORLD_AUTO_UPDATE` | set `matrixAutoUpdate` / `matrixWorldAutoUpdate` to `false` on each object that needs it | renamed r149, deprecated r188 |
 | `Raycaster.intersectObject( o )` assuming non-recursive | `recursive` defaults to `true` | r133 |
 | `glslVersion` omitted with `#version 300 es` in ShaderMaterial | set `glslVersion: THREE.GLSL3`; never write the `#version` directive | r120 |
 | `object.lookAt()` | unchanged API (`lookAt( x, y, z )` / `lookAt( Vector3 )`); no migration entry. Not outdated. | - |
@@ -237,6 +238,20 @@ Format: Old -> Modern (revision of change, per Migration Guide unless noted).
 | `GroundProjectedEnv` / `GroundProjectedSkybox` | `GroundedSkybox` | r151, r161 |
 | `LightProbeGrid` | `LightProbeGridWebGL` | r186 |
 | `PeppersGhostEffect`, `CinematicCamera`, `LogLuvLoader`, `HDRJPGLoader` | removed (`UltraHDRLoader` for HDR JPG) | r177, r170, r168, r167 |
+| `SSAOPass`, `SAOPass`, `GTAOPass` (EffectComposer ambient occlusion) | removed, no `EffectComposer` replacement. Use `GTAONode` (`ao()`) or `SSAONode` (`ssao()`) in a `RenderPipeline` with `WebGPURenderer` (falls back to WebGL 2) | removed r188 |
+| `SSRPass`, `ReflectorForSSRPass` | removed, no `EffectComposer` replacement. `SSRNode` (`ssr()`) with `WebGPURenderer` | removed r188 |
+| `TAARenderPass` | `SSAARenderPass` | removed r188 |
+| `SavePass`, `BlendShader`, `BasicShader`, `ACESFilmicToneMappingShader`, `ExposureShader`, `DOFMipMapShader`, `FreiChenShader`, `NormalMapShader`, `UnpackDepthRGBAShader`, `DepthLimitedBlurShader`, `PoissonDenoiseShader` | removed, no replacement named | removed r188 |
+| `Refractor`, `Water2` (`objects/Water2.js`), `WaterRefractionShader` | removed. `Water` stays for `WebGLRenderer`; `WaterMesh` / `Water2Mesh` need `WebGPURenderer` | removed r188 |
+| `SubsurfaceScatteringShader` | removed (`MeshSSSNodeMaterial` exists for `WebGPURenderer`) | removed r188 |
+| `ProgressiveLightMap` from `misc/ProgressiveLightMap.js` | `misc/ProgressiveLightMapGPU.js` with `WebGPURenderer` | removed r188 |
+| `LightProbe`, `LightProbeGenerator`, `LightProbeHelper` | `scene.environment`, or a `LightProbeGrid` (`LightProbeGridWebGL` with `WebGLRenderer`); a `1x1x1` grid sized to the lit area matches the old probe | deprecated r188, lights nothing |
+| `XREstimatedLight.lightProbe.sh` | none: `lightProbe` is a `1x1x1` `LightProbeGridWebGL`, the estimate is packed into its `texture` | r188 |
+| `aoMapIntensity` above `1` to strengthen AO | keep it in `[0,1]`; re-bake or darken the `aoMap` (multi-bounce AO weakens occlusion on bright and metallic surfaces) | r188 |
+| `new WebGPURenderer( { trackTimestamp: true } )`, `renderer.resolveTimestampsAsync()` | `GPUTimer` from `three/webgpu`: `timer.begin()`, render, `await timer.end()` | deprecated r188, no effect |
+| TSL `builtinGIContext()` | `builtinIndirectDiffuseContext()` | removed r188 |
+| TSL `storage( value, type, count )` | `storage( value, type )`; the count comes from the attribute | r188 |
+| `build/three.webgpu.nodes.js` | `three/webgpu` | removed r188 |
 
 Rules of thumb that follow:
 - Import everything via ES modules and an import map or bundler; never globals.
@@ -245,9 +260,9 @@ Rules of thumb that follow:
 - Prefer `Timer` over `Clock` in new code (verified: `src/core/Clock.js` logs `'Clock: This module has been deprecated. Please use THREE.Timer instead.'`).
 - Prefer `HDRLoader` over `RGBELoader`.
 
-## 5. Legacy shims in r187
+## 5. Legacy shims in r188
 
-`src/Three.Legacy.js` exists but is EMPTY (0 bytes) in r186 and r187. r187 also removed code deprecated in r177 (#34517, per release notes). Deprecated aliases from earlier revisions were removed (r185: "Deprecated code removed across the codebase", #33407, per release notes). Consequences:
+`src/Three.Legacy.js` exists but is EMPTY (0 bytes) in r186, r187 and r188. r187 also removed code deprecated in r177 (#34517, per release notes); r188 removed no deprecated core names and added the r188 rows below. Deprecated aliases from earlier revisions were removed (r185: "Deprecated code removed across the codebase", #33407, per release notes). Consequences:
 
 - Anything the guide lists as "renamed" before r185 and not listed below is GONE: calling it throws `TypeError: x is not a function` or is silently `undefined` (e.g. `Matrix4.getInverse`, `BufferAttribute.updateRange`, `mergeBufferGeometries`, `Geometry`, `BoxBufferGeometry`). There is no warning.
 - Gone in r187 (deprecated r177, now throw/undefined): `ColorManagement.fromWorkingColorSpace()` / `toWorkingColorSpace()` -> `workingToColorSpace()` / `colorSpaceToWorking()`.
@@ -275,11 +290,38 @@ Rules of thumb that follow:
 | `SkyMesh.isSky` | `isSkyMesh` | `@deprecated, r182` |
 | `FirstPersonControls` method | no longer needed | `@deprecated, r184` |
 | `MeshPhysicalMaterial.iridescenceThicknessRange` | `iridescenceThicknessMinimum/Maximum` | `@deprecated since r187` |
+| `LightProbe`, `LightProbeGenerator`, `LightProbeHelper` (also `LightProbeHelperGPU`, `LightProbeNode`) | `Scene.environment`, `LightProbeGrid` / `LightProbeGridWebGL` | `warnOnce` (since r188); no lighting, the generator returns an empty probe, the helper renders nothing |
+| `Object3D.DEFAULT_MATRIX_AUTO_UPDATE`, `DEFAULT_MATRIX_WORLD_AUTO_UPDATE` | `matrixAutoUpdate` / `matrixWorldAutoUpdate` per object | `warnOnce` on get and set (since r188); the values still apply |
+| `WebGPURenderer` parameter `trackTimestamp`, `Renderer.resolveTimestampsAsync()` | `GPUTimer` | `warnOnce` (since r188); no effect, the method resolves `null` |
+| `Sky` / `SkyMesh` `turbidity` | multiply `mieCoefficient` by turbidity / 2 | `warnOnce` when the value is set (since r188) |
+| `TextureNode.setUpdateMatrix()` | TSL `textureMatrix()` for explicit UVs | `warnOnce`, no effect (since r188) |
 
-## 6. Per-revision changelog r187 -> r150
+## 6. Per-revision changelog r188 -> r150
 
-Exact API names from the official Migration Guide. Items in r188 (in development) are in section 8.
+Exact API names from the official Migration Guide. Items in r189 (in development) are in section 8.
 
+### 187 -> 188
+- `Float16BufferAttribute` relies on `Float16Array` (#35507).
+- `iblIrradiance` removed; the environment irradiance is added to `irradiance`, and `RE_IndirectSpecular()` lost its `irradiance` parameter (#35570). Rough materials lit by an environment map may look slightly different.
+- `AmbientLight` and `HemisphereLight` also add specular reflections to `MeshStandardMaterial` and `MeshPhysicalMaterial` (#35580). Without an environment map, metals no longer render black and rough surfaces get brighter at grazing angles. With an environment map plus one of these lights as fill, the fill reflects too: lower its `intensity`.
+- `MeshStandardMaterial` and `MeshPhysicalMaterial` use multi-bounce ambient occlusion, which noticeably weakens occlusion on bright and metallic surfaces for all AO sources (#35586). Compensate with `scale` of `GTAONode` or `intensity` of `SSAONode`, or re-bake or darken the `aoMap`. Do not raise `aoMapIntensity` above `1`: its range is `[0,1]` and higher values produce artifacts in strongly occluded areas.
+- `LightProbe` deprecated and no longer contributes to lighting (#35615). Use `Scene.environment`, or a `LightProbeGrid` (`LightProbeGridWebGL` with `WebGLRenderer`) for baked local irradiance. A `1x1x1` grid matches the old `LightProbe` but only lights surfaces inside its bounds, so size it to cover the area it should light. `LightProbeGenerator` and `LightProbeHelper` deprecated too: the generator returns an empty `LightProbe`, the helper renders nothing.
+- `XREstimatedLight.lightProbe` is a `1x1x1` `LightProbeGridWebGL` instead of a `LightProbe` (#35619). No `sh` property: the estimated spherical harmonics are packed into the grid's `texture`.
+- `USDLoader` uses the correct OpenUSD roughness fallback value (#35739).
+- TSL `builtinGIContext()` removed; use `builtinIndirectDiffuseContext()` (#35768).
+- `SSRNode` refactored, needs a different integration into the `RenderPipeline`; use `builtinIndirectSpecularContext()` (#35767).
+- `GaussianSplat` has new `antialiased` and `filterSize` constructor options that must match how the splats were trained. `SPZLoader` sets `antialiased` from the file header; for other formats it defaults to `true`.
+- `Object3D.DEFAULT_MATRIX_AUTO_UPDATE` and `Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE` deprecated (#35938). Set `matrixAutoUpdate` and `matrixWorldAutoUpdate` to `false` per object when required.
+- `SSRPass`, `SSRShader` and `ReflectorForSSRPass` removed (#36044).
+- `SubsurfaceScatteringShader` removed (#36046).
+- `Refractor`, `WaterRefractionShader` and `Water2` removed (#36047).
+- `ACESFilmicToneMappingShader`, `BasicShader`, `BlendShader`, `DOFMipMapShader`, `ExposureShader`, `FreiChenShader`, `NormalMapShader`, `UnpackDepthRGBAShader` and `SavePass` removed (#36048).
+- `TAARenderPass` removed; use `SSAARenderPass` (#36049).
+- `GammaCorrectionShader` removed; use `OutputPass` or `WebGLRenderer.setEffects()` (#36055).
+- `ProgressiveLightMap` (`ProgressiveLightMap.js`) removed; use `ProgressiveLightMapGPU.js` with `WebGPURenderer` (#36061).
+- `GTAOPass`, `SAOPass`, `SSAOPass`, `GTAOShader`, `SAOShader`, `SSAOShader`, `DepthLimitedBlurShader` and `PoissonDenoiseShader` removed; use `GTAONode` or `SSAONode` with `WebGPURenderer` (#36077).
+- Not in the Migration Guide, checked in the r188 source: build file `three.webgpu.nodes.js` removed and `three.nodes.js` added, a shared chunk that `three.webgpu.js` and `three.tsl.js` import (#35668, #35670); `WebGPURenderer` parameter `trackTimestamp` and `Renderer.resolveTimestampsAsync()` deprecated without effect, use `GPUTimer` (#35416, #35519); `Sky` / `SkyMesh` `turbidity` deprecated (multiply `mieCoefficient` by turbidity / 2); `TextureNode.setUpdateMatrix()` deprecated without effect, the UV transform now applies only to default UVs, use TSL `textureMatrix()` for custom UVs (#35669); TSL `storage( value, type )` lost its `count` parameter (#35310) and `storageElement()` is gone; `lightProbeGridIrradiance()`, `vxgiIrradiance()` and `ImportanceSampledEnvironment` removed (the `LightMapper` example uses `rayTracedRadiosityIrradiance()` from `RayTracedRadiosity.js`); `denoise( node, options )` replaces `denoise( node, depthNode, normalNode, camera )` (#35318); `BitonicSort` constructor no longer takes the renderer: `new BitonicSort( dataBuffer, options )`; `Node.getScope()` removed (#35636); `Sculptor.mirror` replaced by `mirrorAxis` (#35405); `OrbitControls.cursorStyle` is `''` or `'grab'` (was `'auto'`).
+- Examples renamed or removed in r188: `webgl_postprocessing_advanced` -> `webgl_postprocessing_effects`; `webgpu_lightmap_baking` -> `webgpu_baking_lightmap`; `webgpu_shadowmap_progressive` -> `webgpu_baking_shadowmap`; `webgl_loader_vdb` -> `webgpu_loader_vdb`; `webgpu_postprocessing_ssr` and `webgpu_postprocessing_ssr_denoise` -> `webgpu_postprocessing_ssr_animation`, `_ssr_mirror`, `_ssr_stochastic`; removed `webgl_postprocessing_gtao`, `_sao`, `_ssao`, `_ssr`, `_taa`, `webgl_lightprobe`, `webgl_lightprobe_cubecamera`, `webgpu_lightprobe`, `webgpu_lightprobe_cubecamera`, `webgl_shadowmap_pcss`, `webgl_shadowmap_progressive`, `webgl_simple_gi`, `webgl_refraction`, `webgl_materials_subsurface_scattering`, `webgl_gpgpu_birds_gltf`.
 ### 186 -> 187
 - TSL: operands and parameters of math functions are implicitly coerced to broader common types (#33695).
 - PMREMs are based on cube render targets (#34585). `CubeUVReflectionMapping` removed. Quality improved, materials look slightly different.
@@ -582,20 +624,25 @@ Exact API names from the official Migration Guide. Items in r188 (in development
 - r110: `addAttribute` -> `setAttribute`; `removeAttribute` -> `deleteAttribute`; `BufferAttribute.setUsage`; controls require `domElement`.
 - (Older revisions r47-r109 are in the Migration Guide; consult the wiki if the user is on a pre-r110 codebase. Update in increments of 10 revisions.)
 
-## 8. r187 -> r188 upcoming changes (in development)
+## 8. r188 -> r189 upcoming changes (in development)
 
-Not released as of 0.187.0. Do not use these names unless the user is on a dev build; do mention them when asked about upgrading. Source: top section "187 -> 188" of the Migration Guide.
+Not released as of 0.188.0. Do not use these names unless the user is on a dev build; do mention them when asked about upgrading. Source: top section "188 -> 189" of the Migration Guide.
 
-- `Float16BufferAttribute` relies on `Float16Array` (#35507).
-- `iblIrradiance` removed; environment irradiance is added to `irradiance`, and `RE_IndirectSpecular()` lost its `irradiance` parameter (#35570). Rough materials lit by an environment map may look slightly different.
-- `AmbientLight` and `HemisphereLight` add specular reflections to `MeshStandardMaterial`/`MeshPhysicalMaterial` (#35580). Without an env map, metals no longer render black. With an env map plus one of these lights as fill, lower the fill `intensity`.
-- `MeshStandardMaterial`/`MeshPhysicalMaterial` use multi-bounce AO, weakening occlusion on bright and metallic surfaces (#35586). Compensate via `GTAONode` `scale` / `SSAONode` `intensity`, or re-bake/darken `aoMap`. Keep `aoMapIntensity` in `[0,1]`.
-- `LightProbe` deprecated and no longer contributes to lighting (#35615). Use `Scene.environment` or a `LightProbeGrid` (`LightProbeGridWebGL` with `WebGLRenderer`); a `1x1x1` grid matches the old `LightProbe` but only lights surfaces inside its bounds. `LightProbeGenerator` and `LightProbeHelper` deprecated too.
-- `XREstimatedLight.lightProbe` is a `1x1x1` `LightProbeGridWebGL` instead of a `LightProbe`; no `sh` property (#35619).
+- The `onProgress` callback of the pre-compilation methods in `WebGPURenderer` moves into a new `options` parameter. In r188 it is still positional: `compileAsync( scene, camera, targetScene = null, onProgress = null )` and `compileComputeAsync( computeNodes, onProgress = null )`.
 
-## 9. Release highlights r185 and r186
+## 9. Release highlights r185 to r188
 
 Fetched from https://github.com/mrdoob/three.js/releases (page truncated at 100 000 of 182 641 characters; only the top of the page, r186 and r185, was read; year not shown on the page).
+
+### r188 (date of the `r188` release commit: 2026-12-21; from the GitHub release notes, names checked in the r188 source)
+- Lighting: `AmbientLight` and `HemisphereLight` reflect on physical materials (#35580); multi-bounce AO (#35586); `LightProbe` deprecated (#35615); indirect specular scaled by multiple scattering (#35570).
+- `LOD.transition` and `LOD.getTransitionProgress()` with TSL `lodTransition` / `lodDither()` for crossfading levels (#35956).
+- `Mesh.getVertexAttribute()` (#35969).
+- `WebGPURenderer`: `GPUTimer` (#35412), `dithering` (#35712), `frameAutoUpdate` and `updateFrame()` (#35778), rewritten `compileAsync()` (#35359), `WebGPU.isCompatibilityAvailable()` (#35975).
+- TSL: dead code elimination (#35640), `storageStruct()` (#35309), `textureMatrix()` (#35669), `builtinIndirectDiffuseContext()` and `builtinIndirectSpecularContext()` (#35768, #35767), texture inputs in `Fn()` layouts (#35458), address space in `toVar()` (#35934).
+- Build: `three.nodes.js` added, `three.webgpu.nodes.js` removed (#35668, #35670).
+- New addons: `LoadingScreen`, `Impostor` and `ImpostorAtlas`, `LightProbeGridVoxelBaker`, `RayTracedRadiosity`, `SeamStitchGenerator` and `GutterFillGenerator`, `PrefixSum`, `SkyNode` (TSL `sky()`), SVGF-based `DenoiseNode` (#35318).
+- Removals: the WebGL post-processing passes `SSAOPass`, `SAOPass`, `GTAOPass`, `SSRPass`, `TAARenderPass`, `SavePass` and their shaders, `GammaCorrectionShader`, `ProgressiveLightMap`, `Refractor`, `Water2`, `SubsurfaceScatteringShader` (#36044 to #36077).
 
 ### r187 (released 2026-10-30, from the GitHub release notes)
 - `PMREMGenerator` replaces the CubeUV atlas with cube render targets (#34585); roughness ramp improved (#34645).

@@ -22,7 +22,7 @@ Constructs a new interpolant.
 
  | **parameterPositions**  |
 
-The parameter positions hold the interpolation factors.  |
+The ascending parameter positions of the samples, e.g. keyframe times.  |
  | **sampleValues**  |
 
 The sample values.  |
@@ -57,7 +57,7 @@ The interpolation settings.
 
 Default is `null`.
 
-### .valueSize : TypedArray
+### .valueSize : number
 
 The value size.
 
@@ -77,7 +77,7 @@ Evaluate the interpolant at position `t`.
 
  | **t**  |
 
-The interpolation factor.   | **Returns:** The result buffer.
+The parameter position (e.g. time) at which to evaluate.   | **Returns:** The result buffer.
 
 ### .getSettings_() : Object
 
@@ -85,20 +85,20 @@ Returns the interpolation settings.   **Returns:** The interpolation settings.
 
 ### .interpolate_( i1 : number, t0 : number, t : number, t1 : number ) : TypedArray (abstract)
 
-Copies a sample value to the result buffer.
+Interpolates between the samples at `i1 - 1` and `i1` and writes the result to the result buffer.
 
  | **i1**  |
 
 An index into the sample value buffer.  |
  | **t0**  |
 
-The previous interpolation factor.  |
+The previous parameter position.  |
  | **t**  |
 
-The current interpolation factor.  |
+The current parameter position.  |
  | **t1**  |
 
-The next interpolation factor.   | **Returns:** The result buffer.
+The next parameter position.   | **Returns:** The result buffer.
 
 ### .intervalChanged_( i1 : number, t0 : number, t1 : number )
 
@@ -109,10 +109,10 @@ Optional method that is executed when the interval has changed.
 An index into the sample value buffer.  |
  | **t0**  |
 
-The previous interpolation factor.  |
+The previous parameter position.  |
  | **t1**  |
 
-The next interpolation factor.  |
+The next parameter position.  |
 
 ## Source
 

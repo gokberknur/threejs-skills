@@ -4,7 +4,7 @@ EffectComposer - Three.js Docs
 
 Used to implement post-processing effects in three.js. The class manages a chain of post-processing passes to produce the final visual result. Post-processing passes are executed in order of their addition/insertion. The last pass is automatically rendered to screen.
 
-This module can only be used with WebGLRenderer.
+This module can only be used with WebGLRenderer. For modern post-processing and screen-space effects such as ambient occlusion (GTAONode, SSAONode), use WebGPURenderer (which automatically falls back to WebGL 2) with RenderPipeline.
 
 ## Code Example
 

@@ -22,7 +22,7 @@ The depth near value.
 
 ### .mesh : Mesh
 
-A plane mesh for visualizing the depth texture.
+A plane mesh that writes the depth of the user's environment into the depth buffer so real-world surfaces occlude virtual objects.
 
 ### .texture : ExternalTexture
 
@@ -36,11 +36,11 @@ Returns a texture representing the depth of the user's environment.   **Returns:
 
 ### .getMesh( cameraXR : ArrayCamera ) : Mesh
 
-Returns a plane mesh that visualizes the depth texture.
+Returns a plane mesh that writes the depth of the user's environment into the depth buffer so real-world surfaces occlude virtual objects.
 
  | **cameraXR**  |
 
-The XR camera.   | **Returns:** The plane mesh.
+The XR camera.   | **Returns:** The plane mesh. Returns `null` if no depth texture is available.
 
 ### .init( depthData : XRWebGLDepthInformation, renderState : XRRenderState )
 

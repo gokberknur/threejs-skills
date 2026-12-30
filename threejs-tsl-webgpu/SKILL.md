@@ -1,11 +1,11 @@
 ---
 name: threejs-tsl-webgpu
-description: Three.js r187 WebGPURenderer, TSL (Three.js Shading Language), node materials, compute shaders and node-based post-processing (`RenderPipeline`, formerly `PostProcessing`), with the complete official TSL guide (82 sections) and the full TSL function reference (every exported function) bundled offline. Use this skill whenever a task mentions TSL, `three/tsl`, `three/webgpu`, WebGPURenderer, WGSL, NodeMaterial / MeshStandardNodeMaterial, colorNode / positionNode, Fn(), uniform(), storage buffers, compute shaders, GPGPU particles, instancedArray, RenderPipeline / PostProcessing / pass() / mrt(), bloom/gtao/ssr/traa nodes, or asks to port GLSL / ShaderMaterial / onBeforeCompile / Shadertoy code to the new renderer, write a custom shader "without GLSL", or make three.js use WebGPU. Also load it when a user on WebGPURenderer reports that ShaderMaterial, EffectComposer or onBeforeCompile "does nothing". Use together with the `threejs` core skill.
+description: Three.js r188 WebGPURenderer, TSL (Three.js Shading Language), node materials, compute shaders and node-based post-processing (`RenderPipeline`, formerly `PostProcessing`), with the complete official TSL guide (82 sections) and the full TSL function reference (every exported function) bundled offline. Use this skill whenever a task mentions TSL, `three/tsl`, `three/webgpu`, WebGPURenderer, WGSL, NodeMaterial / MeshStandardNodeMaterial, colorNode / positionNode, Fn(), uniform(), storage buffers, compute shaders, GPGPU particles, instancedArray, RenderPipeline / PostProcessing / pass() / mrt(), bloom/gtao/ssr/traa nodes, or asks to port GLSL / ShaderMaterial / onBeforeCompile / Shadertoy code to the new renderer, write a custom shader "without GLSL", or make three.js use WebGPU. Also load it when a user on WebGPURenderer reports that ShaderMaterial, EffectComposer or onBeforeCompile "does nothing". Use together with the `threejs` core skill.
 ---
 
-# three.js r187: TSL, node materials, WebGPURenderer, compute
+# three.js r188: TSL, node materials, WebGPURenderer, compute
 
-TSL is three.js's JavaScript shading language. You write shader graphs as chained JS node expressions; the `NodeBuilder` compiles them once per material to WGSL (WebGPU backend) or GLSL (WebGL 2 fallback backend). This skill makes you fluent in it and in the renderer built around it. Everything below is r187 (`three@0.187.0`); the TSL API moved fast between r160 and r175, so verify names in the bundled reference instead of relying on memory.
+TSL is three.js's JavaScript shading language. You write shader graphs as chained JS node expressions; the `NodeBuilder` compiles them once per material to WGSL (WebGPU backend) or GLSL (WebGL 2 fallback backend). This skill makes you fluent in it and in the renderer built around it. Everything below is r188 (`three@0.188.0`); the TSL API moved fast between r160 and r175, so verify names in the bundled reference instead of relying on memory.
 
 ## Setup that is always the same
 
@@ -20,11 +20,11 @@ document.body.append(renderer.domElement);
 renderer.setAnimationLoop(animate);              // waits for async init; `renderer.render()` before init throws, so `await renderer.init()` for manual loops
 ```
 
-Import map: `"three": ".../three.webgpu.js"`, `"three/webgpu": ".../three.webgpu.js"`, `"three/tsl": ".../three.tsl.js"`, `"three/addons/": ".../examples/jsm/"` (pin `three@0.187.0`). With `three/webgpu`, the plain material classes (`MeshStandardMaterial` etc.) are the node versions, so `material.colorNode = ...` works on them; explicit `MeshStandardNodeMaterial` is equivalent. The WebGL 2 fallback kicks in automatically when WebGPU is unavailable; `forceWebGL: true` to test it. Not supported on WebGPURenderer: `ShaderMaterial`, `RawShaderMaterial`, `onBeforeCompile`, `EffectComposer` and its passes.
+Import map: `"three": ".../three.webgpu.js"`, `"three/webgpu": ".../three.webgpu.js"`, `"three/tsl": ".../three.tsl.js"`, `"three/addons/": ".../examples/jsm/"` (pin `three@0.188.0`). With `three/webgpu`, the renderer converts the plain material classes (`MeshStandardMaterial` etc.) to their node versions and copies every property, so `material.colorNode = ...` works on them; explicit `MeshStandardNodeMaterial` is equivalent. The WebGL 2 fallback kicks in automatically when WebGPU is unavailable; `forceWebGL: true` to test it. Not supported on WebGPURenderer: `ShaderMaterial`, `RawShaderMaterial`, `onBeforeCompile`, `EffectComposer` and its passes.
 
 ## TSL mental model (read before writing any node code)
 
-- Node expressions run **once in JS at compile time** and build a graph; they are not evaluated per pixel in JS. `sin(time)` is a graph node, not a number. JS `if`/`for` run at build time (fine for unrolling or choosing variants); shader-side branches and loops are `If()`, `Select()`/`select()`, `Switch()`, `Loop()`.
+- Node expressions run **once in JS at compile time** and build a graph; they are not evaluated per pixel in JS. `sin(time)` is a graph node, not a number. JS `if`/`for` run at build time (fine for unrolling or choosing variants); shader-side branches and loops are `If()`, `select()`, `Switch()`, `Loop()`.
 - Values are typed nodes: `float(1)`, `vec3(1, 0, 0)`, `color(0xff0000)`, `int()`, `uint()`, `bool()`, `mat3/4`. Plain JS numbers auto-convert in operators (`a.mul(2)`). Convert with `.toFloat()`, `.toVec3()`, `.toInt()` etc. Swizzle with `.xyz`, `.rgb`, `.x`, `.xxy`; assign components `v.x.assign(...)`.
 - Operators are methods: `add sub mul div mod pow equal notEqual lessThan greaterThan lessThanEqual greaterThanEqual and or not xor bitAnd bitOr shiftLeft shiftRight negate`. Math is free functions or methods: `sin(x)` or `x.sin()`; `mix(a,b,t)`, `smoothstep(e0,e1,x)`, `clamp`, `saturate`, `normalize`, `dot`, `cross`, `length`, `fract`, `abs`, `pow`, `oneMinus`, `remap`, `remapClamp`.
 - `Fn(([a, b]) => { ... return x; })` defines a shader function with a stack: inside it you can use `.toVar()`, `.assign()`, `If`, `Loop`. Call it like a JS function; param objects also work `Fn(({ a, b }) => ...)`. Plain arrow functions compose inline (no stack). Define `Fn`s at module scope; mark exports `/*@__PURE__*/` for tree shaking.
@@ -33,12 +33,12 @@ Import map: `"three": ".../three.webgpu.js"`, `"three/webgpu": ".../three.webgpu
 - Accessors give you the built-in inputs: `positionLocal/positionWorld/positionView`, `normalLocal/normalView/normalWorld`, `tangentWorld`, `uv()` / `uv(1)`, `vertexColor()`, `attribute('name','vec3')`, `cameraPosition`, `cameraViewMatrix`, `modelWorldMatrix`, `screenUV`, `viewportUV`, `viewportSharedTexture()` (what is already rendered behind the surface), `viewportLinearDepth`, `time`, `deltaTime`, `frameId`, `instanceIndex`, `vertexIndex`, `frontFacing`.
 - Textures: `texture(tex)` samples at `uv()`; `texture(tex, myUv)`; `.level(n)` / `.bias(n)` mip control; `cubeTexture()`, `texture3D()`, `pmremTexture()` for env maps.
 - Stage control: most nodes are evaluated in the fragment stage; `varying(node)` or `vertexStage(node)` computes in the vertex stage and interpolates. Assign to `positionNode` for vertex displacement.
-- Context: `node.setName('x')` names the WGSL variable (debugging), `.context({...})` overrides builder context, `.once()` caches a `Fn` result per build, `.label()` is deprecated since r179 (use `setName`).
-- Debug: `renderer.debug.getShaderAsync(scene, camera, mesh)` returns compiled WGSL/GLSL; `debug(node)` logs; the TSL playground at https://threejs.org/tsl/ shows generated code; `three/addons/inspector/Inspector.js` for frame/GPU timings.
+- Context: `uniformNode.setName('x')` names a uniform and `.toVar('x')` names a WGSL variable (debugging), `.context({...})` overrides builder context, `.once()` caches a `Fn` result per build, `.label()` is deprecated since r179 (use `setName`).
+- Debug: `renderer.debug.getShaderAsync(scene, camera, mesh)` returns compiled WGSL/GLSL; `debug(node)` logs; the TSL playground at https://threejs.org/tsl/ shows generated code; `three/addons/inspector/Inspector.js` for frame/GPU timings; `new THREE.GPUTimer(renderer)` (r188) measures GPU ms in code (`begin()`, `await end()`), the `trackTimestamp` option was removed in r188.
 
 ## Node material slots (the API you set)
 
-`colorNode` (vec3, replaces color/map), `opacityNode`, `alphaTestNode`, `normalNode` (view space), `emissiveNode`, `roughnessNode`, `metalnessNode`, `aoNode`, `envNode`, `positionNode` (local vertex displacement), `vertexNode`/`fragmentNode` (full stage override), `outputNode` (post-lighting vec4), `depthNode`, `backdropNode`/`backdropAlphaNode` (refraction of what is behind), `lightsNode` (`lights([a, b])` to restrict lights), `castShadowNode`, `receivedShadowNode`, `castShadowPositionNode`, `receivedShadowPositionNode`, `maskNode`, `maskShadowNode`, `mrtNode`. Physical extras: `clearcoatNode`, `clearcoatRoughnessNode`, `clearcoatNormalNode`, `sheenNode`, `sheenRoughnessNode`, `transmissionNode`, `thicknessNode`, `iorNode`, `iridescenceNode`, `iridescenceIORNode`, `iridescenceThicknessNode`, `specularColorNode`, `specularIntensityNode`, `anisotropyNode`, `dispersionNode`. `PointsNodeMaterial`: `sizeNode`, `rotationNode`, `scaleNode`; `SpriteNodeMaterial`: `rotationNode`, `scaleNode`, `positionNode`. Lines: `Line2NodeMaterial` with `dashScaleNode` etc. Node slots override the classic property; `materialColor`, `materialRoughness`, `materialOpacity`… nodes read the classic properties so you can combine (`material.colorNode = materialColor.mul(myMask)`).
+`colorNode` (vec3, replaces color/map), `opacityNode`, `alphaTestNode`, `normalNode` (view space), `emissiveNode`, `roughnessNode`, `metalnessNode`, `aoNode`, `lightMapNode` (r188), `envNode`, `positionNode` (local vertex displacement), `vertexNode`/`fragmentNode` (full stage override), `outputNode` (post-lighting vec4), `depthNode`, `backdropNode`/`backdropAlphaNode` (refraction of what is behind), `lightsNode` (`lights([a, b])` to restrict lights), `castShadowNode`, `receivedShadowNode`, `castShadowPositionNode`, `receivedShadowPositionNode`, `maskNode`, `maskShadowNode`, `mrtNode`. Physical extras: `clearcoatNode`, `clearcoatRoughnessNode`, `clearcoatNormalNode`, `sheenNode`, `sheenRoughnessNode`, `transmissionNode`, `thicknessNode`, `iorNode`, `iridescenceNode`, `iridescenceIORNode`, `iridescenceThicknessNode`, `specularColorNode`, `specularIntensityNode`, `anisotropyNode`, `dispersionNode`. `PointsNodeMaterial`: `sizeNode`, `rotationNode`, `scaleNode`; `SpriteNodeMaterial`: `rotationNode`, `scaleNode`, `positionNode`. Lines: `Line2NodeMaterial` with `dashScaleNode` etc. Node slots override the classic property; `materialColor`, `materialRoughness`, `materialOpacity`… nodes read the classic properties so you can combine (`material.colorNode = materialColor.mul(myMask)`).
 
 Minimal example, animated fresnel rim on a standard PBR material:
 
@@ -56,14 +56,14 @@ mat.emissiveNode = rimColor.mul(fresnel()).mul(sin(time.mul(2)).mul(0.5).add(0.5
 ## Compute in one screen
 
 ```js
-import { Fn, instancedArray, instanceIndex, hash, float, vec3, deltaTime } from 'three/tsl';
+import { Fn, If, instancedArray, instanceIndex, hash, vec3, deltaTime } from 'three/tsl';
 const COUNT = 100_000;
 const positions = instancedArray(COUNT, 'vec3');      // StorageBufferAttribute wrapper
 const velocities = instancedArray(COUNT, 'vec3');
 
 const init = Fn(() => {
   const p = positions.element(instanceIndex);
-  const i = instanceIndex.toFloat();   // hash() takes a float seed; convert the uint index first
+  const i = instanceIndex;             // hash() takes a uint seed; a float seed loses its fraction
   p.assign(vec3(hash(i), hash(i.add(1)), hash(i.add(2))).sub(0.5).mul(10));
   velocities.element(instanceIndex).assign(vec3(0));
 })().compute(COUNT);
@@ -100,20 +100,20 @@ pipeline.outputNode = beauty.add(glow);
 renderer.setAnimationLoop(() => pipeline.render());   // replaces renderer.render
 ```
 
-`pipeline.outputColorTransform = true` (default) applies tone mapping + sRGB at the end; set false and call `renderOutput(node)` yourself when you need effects after tone mapping (LUT, grain). Effects live in `three/addons/tsl/display/*Node.js` (bloom, gtao, ssr, ssgi, dof, traa, fxaa, smaa, film, lut3D, outline, godrays, chromaticAberration, pixelation...). Full catalog, ordering rules and MRT recipes: `references/post-processing-webgpu.md`.
+`pipeline.outputColorTransform = true` (default) applies tone mapping + sRGB at the end; set false and call `renderOutput(node)` yourself when you need effects after tone mapping (LUT, grain). Effects live in `three/addons/tsl/display/*Node.js` (bloom, gtao, ssr, ssgi, dof, traa, fxaa, smaa, film, lut3D, outline, godrays, chromaticAberration, pixelation...). Since r188 `ssr()` and `ssgi()` are not added to the beauty: their result goes into the beauty pass lighting with `scenePass.contextNode = builtinIndirectSpecularContext(...)` / `builtinIndirectDiffuseContext(...)` (`builtinGIContext()` was removed in r188). Full catalog, ordering rules and MRT recipes: `references/post-processing-webgpu.md`.
 
 ## Reference map
 
 | Need | Read |
 |---|---|
 | Syntax and every function grouped by purpose, type rules, top mistakes | `references/tsl-cheatsheet.md` |
-| Exact signature/description of any TSL export (alphabetical, 658 entries; grep it: `grep -n "^### \.gtao\|^### \.mx_noise" tsl-reference.md`) | `references/tsl-reference.md` |
+| Exact signature/description of any TSL export (alphabetical, 673 entries; an entry marked "Not exported from `three/tsl`" is an addon function, an internal helper or a type; grep it: `grep -n "^### \.ao(\|^### \.hash(" tsl-reference.md`) | `references/tsl-reference.md` |
 | Official TSL guide, 82 sections (intro, syntax, control flow, stages, lifecycle, inputs, accessors, lighting, scene, render pipeline, utilities, display, materialX, context, raymarching, native WGSL/GLSL, transpiler) | `references/tsl-guide/INDEX.md` then the section file |
 | NodeMaterial family, every slot, lighting models, instancing/batching with nodes, porting GLSL/onBeforeCompile to TSL, 10 material recipes | `references/node-materials.md` |
 | WebGPURenderer constructor options, init, backends, render targets/MRT, readback, timestamps, clipping, XR, limitations vs WebGLRenderer | `references/webgpu-renderer.md` |
 | Compute: storage buffers/textures, atomics, barriers, indirect draw, ping-pong, sorting, 6 worked examples, perf | `references/compute.md` |
 | RenderPipeline (ex PostProcessing) class, pass/mrt/renderOutput, every effect node with params and cost, cinematic and mobile stacks | `references/post-processing-webgpu.md` |
-| All 243 WebGPU examples annotated with the technique each shows | `references/examples-webgpu.md` |
+| All 254 WebGPU examples annotated with the technique each shows | `references/examples-webgpu.md` |
 | Class docs for `Renderer`, `*Node`, `*NodeMaterial`, `StorageBufferAttribute` etc. | `../threejs/references/api/<Name>.md` or `python3 ../threejs/scripts/api.py <Name>` |
 
 ## Porting checklist (GLSL / ShaderMaterial / Shadertoy → TSL)
@@ -124,4 +124,4 @@ renderer.setAnimationLoop(() => pipeline.render());   // replaces renderer.rende
 4. Fragment output → `colorNode` (lit) or `fragmentNode` (unlit raw vec4) or `outputNode`.
 5. GLSL control flow → `If/ElseIf/Else`, `Loop({ start, end }, ({ i }) => ...)`, `Break()`, `Continue()`, `Discard()`.
 6. Keep native code only when needed: `wgslFn` / `glslFn` with explicit types, or the `Transpiler` addon (GLSL → TSL source).
-7. Verify every function name in `tsl-reference.md`; several were renamed in the r160-r180 window (pre-r170 tutorials use `tslFn`, `timerLocal`, `cond`, `storageObject`; r187 names are `Fn`, `time`, `select`, `storage().setPBO(true)`). The reference is the only source of truth for signatures.
+7. Verify every function name in `tsl-reference.md`; several were renamed in the r160-r180 window (pre-r170 tutorials use `tslFn`, `timerLocal`, `cond`, `storageObject`; r188 names are `Fn`, `time`, `select`, `storage().setPBO(true)`). The reference is the only source of truth for signatures.

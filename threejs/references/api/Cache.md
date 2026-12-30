@@ -2,7 +2,9 @@ Cache - Three.js Docs
 
 # Cache
 
-A simple caching system, used internally by FileLoader. To enable caching across all loaders that use FileLoader, add `THREE.Cache.enabled = true.` once in your app.
+A simple caching system, used internally by FileLoader, ImageLoader and ImageBitmapLoader. To enable caching across all loaders that use these classes, add `THREE.Cache.enabled = true.` once in your app.
+
+Keys are the resolved URLs prefixed with the loader type (`file:`, `image:` or `image-bitmap:`). Blob URLs are never cached.
 
 ## Static Properties
 

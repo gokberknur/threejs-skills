@@ -36,7 +36,7 @@ Default is `true`.   | **Returns:** The updated geometry.
 
 Calculates the morphed attributes of a morphed/skinned BufferGeometry.
 
-Helpful for Raytracing or Decals (i.e. a `DecalGeometry` applied to a morphed Object with a `BufferGeometry` will use the original `BufferGeometry`, not the morphed/skinned one, generating an incorrect result. Using this function to create a shadow `Object3`D the `DecalGeometry` can be correctly generated).
+Helpful for Raytracing or Decals (i.e. a `DecalGeometry` applied to a morphed Object with a `BufferGeometry` will use the original `BufferGeometry`, not the morphed/skinned one, generating an incorrect result. Using this function to create a shadow `Object3`D the `DecalGeometry` can be correctly generated). If the geometry has no normal attribute, both returned normal attributes are `undefined`.
 
  | **object**  |
 
@@ -140,7 +140,7 @@ The source index for each output vertex.  |
 
 Shared interleaved buffer copies.   | **Returns:** The remapped attribute.
 
-### .toCreasedNormals( geometry : BufferGeometry, creaseAngle : number ) : BufferGeometry (inner)
+### .toCreasedNormals( geometry : BufferGeometry, creaseAngle : number, tolerance : number ) : BufferGeometry (inner)
 
 Modifies the supplied geometry if it is non-indexed, otherwise creates a new, non-indexed geometry. Returns the geometry with smooth normals everywhere except faces that meet at an angle greater than the crease angle.
 
@@ -151,7 +151,12 @@ The geometry to modify.  |
 
 The crease angle in radians.
 
-Default is `Math.PI/3`.   | **Returns:**
+Default is `Math.PI/3`.  |
+ | **tolerance**  |
+
+The tolerance value.
+
+Default is `1e-4`.   | **Returns:**
 - The updated geometry
 
 ### .toTrianglesDrawMode( geometry : BufferGeometry, drawMode : number ) : BufferGeometry (inner)

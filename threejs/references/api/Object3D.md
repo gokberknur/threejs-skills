@@ -30,7 +30,7 @@ An array holding the child 3D objects of this instance.
 
 ### .customDepthMaterial : Material  | undefined
 
-Custom depth material to be used when rendering to the depth map. Can only be used in context of meshes. When shadow-casting with a DirectionalLight or SpotLight, if you are modifying vertex positions in the vertex shader you must specify a custom depth material for proper shadows.
+Custom depth material to be used when rendering to the depth map. Can only be used in context of meshes, lines and points. When shadow-casting with a DirectionalLight or SpotLight, if you are modifying vertex positions in the vertex shader you must specify a custom depth material for proper shadows.
 
 Only relevant in context of WebGLRenderer.
 
@@ -72,8 +72,6 @@ Represents the object's transformation matrix in local space.
 
 When set to `true`, the engine automatically computes the local matrix from position, rotation and scale every frame. If set to `false`, the app is responsible for recomputing the local matrix by calling `updateMatrix()`.
 
-The default values for all 3D objects is defined by `Object3D.DEFAULT_MATRIX_AUTO_UPDATE`.
-
 Default is `true`.
 
 ### .matrixWorld : Matrix4
@@ -83,8 +81,6 @@ Represents the object's transformation matrix in world space. If the 3D object h
 ### .matrixWorldAutoUpdate : boolean
 
 When set to `true`, the engine automatically computes the world matrix from the current local matrix and the object's transformation hierarchy. If set to `false`, the app is responsible for recomputing the world matrix by directly updating the `matrixWorld` property.
-
-The default values for all 3D objects is defined by `Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE`.
 
 Default is `true`.
 
@@ -136,7 +132,7 @@ Default is `false`.
 
 ### .renderOrder : number
 
-This value allows the default rendering order of scene graph objects to be overridden although opaque and transparent objects remain sorted independently. When this property is set for an instance of Group,all descendants objects will be sorted and rendered together. Sorting is from lowest to highest render order.
+This value allows the default rendering order of scene graph objects to be overridden although opaque and transparent objects remain sorted independently. When this property is set for an instance of Group, all descendants objects will be sorted and rendered together. Sorting is from lowest to highest render order.
 
 Default is `0`.
 
@@ -154,7 +150,9 @@ Default is `(1,1,1)`.
 
 ### .static : boolean
 
-Whether the 3D object is supposed to be static or not. If set to `true`, it means the 3D object is not going to be changed after the first render. This includes geometry and material settings. A static 3D object can be processed by the renderer slightly faster since certain state checks can be bypassed.
+Whether the 3D object is supposed to be static or not. If set to `true`, it means the 3D object is not going to be changed after the first render. This includes world transform, geometry, and material settings. A static 3D object can be processed by the renderer slightly faster since certain state checks can be bypassed.
+
+The flag is not implicitly applied to children.
 
 Only relevant in context of WebGPURenderer.
 
@@ -190,13 +188,13 @@ Default is `true`.
 
 The default setting for Object3D#matrixAutoUpdate for newly created 3D objects.
 
-Default is `true`.
+Default is `true`.   **Deprecated:** since r188. Set Object3D#matrixAutoUpdate per object instead.
 
 ### .DEFAULT_MATRIX_WORLD_AUTO_UPDATE : boolean
 
 The default setting for Object3D#matrixWorldAutoUpdate for newly created 3D objects.
 
-Default is `true`.
+Default is `true`.   **Deprecated:** since r188. Set Object3D#matrixWorldAutoUpdate per object instead.
 
 ### .DEFAULT_UP : Vector3
 
@@ -317,7 +315,9 @@ The name of the property.  |
 The value.  |
  | **result**  |
 
-The method stores the result in this array.   | **Returns:** The found 3D objects.
+The method stores the result in this array.
+
+Default is `[]`.   | **Returns:** The found 3D objects.
 
 ### .getWorldDirection( target : Vector3 ) : Vector3
 
@@ -337,7 +337,7 @@ The target vector the result is stored to.   | **Returns:** The 3D object's posi
 
 ### .getWorldQuaternion( target : Quaternion ) : Quaternion
 
-Returns a Quaternion representing the position of the 3D object in world space.
+Returns a Quaternion representing the rotation of the 3D object in world space.
 
  | **target**  |
 
@@ -361,7 +361,7 @@ The frustum to test.   | **Returns:** Whether this 3D object intersects the give
 
 ### .localToWorld( vector : Vector3 ) : Vector3
 
-Converts the given vector from this 3D object's local space to world space.
+Converts the given vector from this 3D object's local space to world space. The vector is interpreted as a position, so the translation is applied as well.
 
  | **vector**  |
 
@@ -385,7 +385,7 @@ The z coordinate in world space.  |
 
 ### .onAfterRender( renderer : Renderer  | WebGLRenderer, scene : Object3D, camera : Camera, geometry : BufferGeometry, material : Material, group : Object )
 
-A callback that is executed immediately after a 3D object is rendered.
+A callback that is executed immediately after a 3D object is rendered. Only invoked for renderable 3D objects like meshes, lines, points or sprites, and for the scene passed to `render()` (with different arguments).
 
  | **renderer**  |
 
@@ -434,7 +434,7 @@ The geometry group data.  |
 
 ### .onBeforeRender( renderer : Renderer  | WebGLRenderer, scene : Object3D, camera : Camera, geometry : BufferGeometry, material : Material, group : Object )
 
-A callback that is executed immediately before a 3D object is rendered.
+A callback that is executed immediately before a 3D object is rendered. Only invoked for renderable 3D objects like meshes, lines, points or sprites, and for the scene passed to `render()` (with different arguments).
 
  | **renderer**  |
 
@@ -521,7 +521,7 @@ The angle in radians.   | **Returns:** A reference to this instance.
 
 ### .rotateOnWorldAxis( axis : Vector3, angle : number ) : Object3D
 
-Rotates the 3D object along an axis in world space.
+Rotates the 3D object along an axis in world space. The method assumes the 3D object has no rotated parent; otherwise the axis is interpreted in the parent's space.
 
  | **axis**  |
 
@@ -679,7 +679,7 @@ When set to `true`, a recomputation of world matrices is forced even when Object
 
 Default is `false`.  |
 
-### .updateWorldMatrix( updateParents : boolean, updateChildren : boolean, force : boolean )
+### .updateWorldMatrix( updateParents : boolean, updateChildren : boolean, force : boolean ) : boolean
 
 An alternative version of Object3D#updateMatrixWorld with more control over the update of ancestor and descendant nodes.
 
@@ -697,11 +697,11 @@ Default is `false`.  |
 
 When set to `true`, a recomputation of world matrices is forced even when Object3D#matrixWorldNeedsUpdate is `false`.
 
-Default is `false`.  |
+Default is `false`.   | **Returns:** Whether the world matrix has changed or not.
 
 ### .worldToLocal( vector : Vector3 ) : Vector3
 
-Converts the given vector from this 3D object's world space to local space.
+Converts the given vector from world space to this 3D object's local space. The vector is interpreted as a position, so the translation is applied as well.
 
  | **vector**  |
 
@@ -711,17 +711,23 @@ The vector to convert.   | **Returns:** The converted vector.
 
 ### .added
 
-Fires when the object has been added to its parent object.  Type:
+Fires when the object has been added to its parent object.
+
+Adding 3D objects inside a listener of this event is not supported.  Type:
 -  Object
 
 ### .childadded
 
-Fires when a new child object has been added.  Type:
+Fires when a new child object has been added.
+
+Adding 3D objects inside a listener of this event is not supported.  Type:
 -  Object
 
 ### .childremoved
 
-Fires when a child object has been removed.  Type:
+Fires when a child object has been removed.
+
+Removing 3D objects inside a listener of this event is not supported.  Type:
 -  Object
 
 ### .dispose
@@ -731,7 +737,9 @@ Fires when the 3D object has been disposed of.  Type:
 
 ### .removed
 
-Fires when the object has been removed from its parent object.  Type:
+Fires when the object has been removed from its parent object.
+
+Removing 3D objects inside a listener of this event is not supported.  Type:
 -  Object
 
 ## Source

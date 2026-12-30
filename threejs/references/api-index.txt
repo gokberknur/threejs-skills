@@ -77,9 +77,10 @@ Addons / Geometries | TextGeometry (extends ExtrudeGeometry) | A class for gener
 Addons / Geometries | module-ParametricFunctions | 
 Addons / Gpgpu | BitonicSort_BitonicSort | 
 Addons / Gpgpu | CountingSort | A reusable GPU counting sort.
+Addons / Gpgpu | PrefixSum | A reusable GPU Prefix Sum which runs the most optimal prefix sum algorithm for the target device. By default, this class will run an inclusive prefix sum on the GPU. Currently, prefix sums are limited to one-dimensional 
 Addons / Helpers | AnimationPathHelper (extends Object3D) | Visualizes the motion path of an animated object based on position keyframes from an AnimationClip.
 Addons / Helpers | LightProbeGridHelperWebGL (extends InstancedMesh) | Visualizes an LightProbeGridWebGL by rendering a sphere at each probe position, shaded with the probe's L2 spherical harmonics.
-Addons / Helpers | LightProbeHelper (extends Mesh) | Renders a sphere to visualize a light probe in the scene.
+Addons / Helpers | LightProbeHelper (extends Mesh) | This helper no longer renders anything.
 Addons / Helpers | OctreeHelper (extends LineSegments) | A helper for visualizing an Octree.
 Addons / Helpers | PositionalAudioHelper (extends Line) | This helper displays the directional cone of a positional audio.
 Addons / Helpers | RapierHelper (extends LineSegments) | This class displays all Rapier Colliders in outline.
@@ -99,9 +100,11 @@ Addons / Interactive | SelectionBox | This class can be used to select 3D object
 Addons / Interactive | SelectionHelper | A helper for SelectionBox.
 Addons / Lighting | ClusteredLighting (extends Lighting) | A custom lighting implementation based on Forward+ Clustered Shading that overwrites the default lighting system in WebGPURenderer. Suitable for 3D scenes with many point and spot lights and real depth complexity — the v
 Addons / Lighting | DynamicLighting (extends Lighting) | A custom lighting implementation that batches supported analytic lights into uniform arrays so light count changes do not recompile materials.
-Addons / Lighting | LightMapper | Bakes indirect diffuse irradiance into a light map. The irradiance is defined by a function that returns a TSL node for a world-space position and normal, so any global illumination technique can be baked, e.g. a LightPr
+Addons / Lighting | LightMapper | Bakes indirect diffuse irradiance into a light map. The irradiance is defined by a function that returns a TSL node for a world-space position and normal, e.g. a prepared RayTracedRadiosity via `rayTracedRadiosityIrradia
 Addons / Lighting | LightProbeGrid (extends Light) | A 3D grid of L2 Spherical Harmonic irradiance probes that provides position-dependent diffuse global illumination.
+Addons / Lighting | LightProbeGridVoxelBaker | Voxel-traced L2 Spherical Harmonic baker that populates a LightProbeGrid.
 Addons / Lighting | LightProbeGridWebGL | A 3D grid of L2 Spherical Harmonic irradiance probes that provides position-dependent diffuse global illumination.
+Addons / Lighting | RayTracedRadiosity | Approximates diffuse global illumination with ray traced radiosity, as a source of irradiance for LightMapper. Every sample casts cosine-distributed rays from each point through a three-mesh-bvh (https://github.com/gkjoh
 Addons / Lighting | VXGINode (extends Node) | Post processing node for voxel based global illumination. The scene is voxelized into a VXGIVolume and indirect diffuse light and ambient occlusion are gathered per pixel with approximate voxel cone tracing.
 Addons / Lighting | VXGIVolume | Holds the voxel representation of a scene for VXGINode: an anisotropic opacity mip chain, a direct radiance volume and a radiance volume with cached bounces.
 Addons / Lights | LightProbeGenerator | Utility class for creating instances of LightProbe.
@@ -185,14 +188,15 @@ Addons / Math | OBB | Represents an oriented bounding box (OBB) in 3D space.
 Addons / Math | Octree | An octree is a hierarchical tree data structure used to partition a three-dimensional space by recursively subdividing it into eight octants.
 Addons / Math | SimplexNoise | A utility class providing noise functions.
 Addons / Math | module-ColorSpaces | 
+Addons / Math | module-Halton | 
 Addons / Misc | ConvexObjectBreaker | This class can be used to subdivide a convex Geometry object into pieces.
 Addons / Misc | GPUComputationRenderer | GPUComputationRenderer, based on SimulationRenderer by @zz85.
 Addons / Misc | Gyroscope (extends Object3D) | A special type of 3D object that takes a position from the scene graph hierarchy but uses its local rotation as world rotation. It works like real-world gyroscope - you can move it around using hierarchy while its orient
+Addons / Misc | LoadingScreen | A loading screen for the startup of an app. When shown, it follows the files loaded by the default loading manager and the GPU resources created by the renderer until its first frame. Then it fades out and removes itself
 Addons / Misc | MD2Character | This class represents a management component for animated MD2 character assets.
 Addons / Misc | MD2CharacterComplex | This class represents a management component for animated MD2 character assets. It provides a larger API compared to MD2Character.
 Addons / Misc | MorphAnimMesh (extends Mesh) | A special type of an animated mesh with a simple interface for animation playback. It allows to playback just one animation without any transitions or fading between animation changes.
 Addons / Misc | MorphBlendMesh (extends Mesh) | A special type of an animated mesh with a more advanced interface for animation playback. Unlike MorphAnimMesh. It allows to playback more than one morph animation at the same time but without fading options.
-Addons / Misc | ProgressiveLightMap | Progressive Light Map Accumulator, by zalo (https://github.com/zalo/).
 Addons / Misc | RollerCoasterGeometry (extends BufferGeometry) | A procedural roller coaster geometry.
 Addons / Misc | RollerCoasterLiftersGeometry (extends BufferGeometry) | A procedural roller coaster lifters geometry.
 Addons / Misc | RollerCoasterShadowGeometry (extends BufferGeometry) | A procedural roller coaster shadow geometry.
@@ -210,16 +214,16 @@ Addons / Modifiers | SimplifyModifier | This class can be used to modify a geome
 Addons / Modifiers | TessellateModifier | This class can be used to modify a geometry by breaking its edges if they are longer than maximum length.
 Addons / Objects | GaussianSplat (extends Mesh) | A minimal renderer for 3D Gaussian splat geometry.
 Addons / Objects | GroundedSkybox (extends Mesh) | A ground-projected skybox.
+Addons / Objects | Impostor (extends Mesh) | A card drawing the views of an ImpostorAtlas: it turns about its y axis toward the camera and tilts with the elevation of the view, in any pipeline of the renderer, alone or as a level of a LOD. The atlas is baked before
 Addons / Objects | Lensflare (extends Mesh) | Creates a simulated lens flare that tracks a light.
 Addons / Objects | LensflareElement | Represents a single flare that can be added to a Lensflare container.
 Addons / Objects | LensflareMesh (extends Mesh) | Creates a simulated lens flare that tracks a light.
-Addons / Objects | MarchingCubes | A marching cubes implementation.
+Addons / Objects | MarchingCubes (extends Mesh) | A marching cubes implementation.
 Addons / Objects | Reflector (extends Mesh) | Can be used to create a flat, reflective surface like a mirror.
-Addons / Objects | ReflectorForSSRPass (extends Mesh) | A special version of Reflector for usage with SSRPass.
-Addons / Objects | Refractor (extends Mesh) | Can be used to create a flat, refractive surface like for special windows or water effects.
 Addons / Objects | ShadowMesh (extends Mesh) | A Shadow Mesh that follows a shadow-casting mesh in the scene, but is confined to a single plane. This technique can be used as a very performant alternative to classic shadow mapping. However, it has serious limitations
 Addons / Objects | Sky (extends Mesh) | Represents a skydome for scene backgrounds. Based on A Practical Analytic Model for Daylight (https://www.researchgate.net/publication/220720443_A_Practical_Analytic_Model_for_Daylight) aka The Preetham Model, the de fac
 Addons / Objects | SkyMesh (extends Mesh) | Represents a skydome for scene backgrounds. Based on A Practical Analytic Model for Daylight (https://www.researchgate.net/publication/220720443_A_Practical_Analytic_Model_for_Daylight) aka The Preetham Model, the de fac
+Addons / Objects | SkyNode (extends Node) | The sky in a given direction, as drawn by SkyMesh. It can be sampled by direction on its own, for example to render an environment map.
 Addons / Objects | Water (extends Mesh) | A basic flat, reflective water effect.
 Addons / Objects | WaterMesh (extends Mesh) | A basic flat, reflective water effect.
 Addons / Physics | AmmoPhysics | Can be used to include Ammo.js as a Physics engine into `three.js` apps. The API can be initialized via:
@@ -238,7 +242,6 @@ Addons / Postprocessing | EffectComposer | Used to implement post-processing eff
 Addons / Postprocessing | FXAAPass (extends ShaderPass) | A pass for applying FXAA.
 Addons / Postprocessing | FilmPass (extends Pass) | This pass can be used to create a film grain effect.
 Addons / Postprocessing | FullScreenQuad (extends Mesh) | This module is a helper for passes which need to render a full screen effect which is quite common in context of post processing.
-Addons / Postprocessing | GTAOPass (extends Pass) | A pass for an GTAO effect.
 Addons / Postprocessing | GlitchPass (extends Pass) | Pass for creating a glitch effect.
 Addons / Postprocessing | HalftonePass (extends Pass) | Pass for creating a RGB halftone effect.
 Addons / Postprocessing | LUTPass (extends ShaderPass) | Pass for color grading via lookup tables.
@@ -249,14 +252,9 @@ Addons / Postprocessing | Pass | Abstract base class for all post processing pas
 Addons / Postprocessing | RenderPass (extends Pass) | This class represents a render pass. It takes a camera and a scene and produces a beauty pass for subsequent post processing effects.
 Addons / Postprocessing | RenderPixelatedPass (extends Pass) | A special type of render pass that produces a pixelated beauty pass.
 Addons / Postprocessing | RenderTransitionPass (extends Pass) | A special type of render pass for implementing transition effects. When active, the pass will transition from scene A to scene B.
-Addons / Postprocessing | SAOPass (extends Pass) | A SAO implementation inspired from @bhouston previous SAO work.
 Addons / Postprocessing | SMAAPass (extends Pass) | A pass for applying SMAA. Unlike FXAAPass, `SMAAPass` operates in `linear-srgb` so this pass must be executed before OutputPass.
 Addons / Postprocessing | SSAARenderPass (extends Pass) | Supersample Anti-Aliasing Render Pass.
-Addons / Postprocessing | SSAOPass (extends Pass) | A pass for a basic SSAO effect.
-Addons / Postprocessing | SSRPass (extends Pass) | A pass for a basic SSR effect.
-Addons / Postprocessing | SavePass (extends Pass) | A pass that saves the contents of the current read buffer in a render target.
 Addons / Postprocessing | ShaderPass (extends Pass) | This pass can be used to create a post processing effect with a raw GLSL shader object. Useful for implementing custom effects.
-Addons / Postprocessing | TAARenderPass (extends SSAARenderPass) | Temporal Anti-Aliasing Render Pass.
 Addons / Postprocessing | TexturePass (extends Pass) | This pass can be used to render a texture over the entire screen.
 Addons / Postprocessing | UnrealBloomPass (extends Pass) | This pass is inspired by the bloom pass of Unreal Engine. It creates a mip map chain of bloom textures and blurs them with different radii. Because of the weighted combination of mips, and because larger blurs are done o
 Addons / Renderers | CSS2DObject (extends Object3D) | The only type of 3D object that is supported by CSS2DRenderer.
@@ -267,11 +265,8 @@ Addons / Renderers | CSS3DSprite (extends CSS3DObject) | A specialized version o
 Addons / Renderers | Projector | This class can project a given scene in 3D space into a 2D representation used for rendering with a 2D API. `Projector` is currently used by SVGRenderer and was previously used by the legacy `CanvasRenderer`.
 Addons / Renderers | SVGObject (extends Object3D) | Can be used to wrap SVG elements into a 3D object.
 Addons / Renderers | SVGRenderer | This renderer an be used to render geometric data using SVG. The produced vector graphics are particular useful in the following use cases:
-Addons / Shaders | module-ACESFilmicToneMappingShader | 
 Addons / Shaders | module-AfterimageShader | 
-Addons / Shaders | module-BasicShader | 
 Addons / Shaders | module-BleachBypassShader | 
-Addons / Shaders | module-BlendShader | 
 Addons / Shaders | module-BokehShader | 
 Addons / Shaders | module-BokehShader2 | 
 Addons / Shaders | module-BrightnessContrastShader | 
@@ -279,17 +274,11 @@ Addons / Shaders | module-ColorCorrectionShader |
 Addons / Shaders | module-ColorifyShader | 
 Addons / Shaders | module-ConvolutionShader | 
 Addons / Shaders | module-CopyShader | 
-Addons / Shaders | module-DOFMipMapShader | 
-Addons / Shaders | module-DepthLimitedBlurShader | 
 Addons / Shaders | module-DigitalGlitch | 
 Addons / Shaders | module-DotScreenShader | 
-Addons / Shaders | module-ExposureShader | 
 Addons / Shaders | module-FXAAShader | 
 Addons / Shaders | module-FilmShader | 
 Addons / Shaders | module-FocusShader | 
-Addons / Shaders | module-FreiChenShader | 
-Addons / Shaders | module-GTAOShader | 
-Addons / Shaders | module-GammaCorrectionShader | 
 Addons / Shaders | module-HalftoneShader | 
 Addons / Shaders | module-HorizontalBlurShader | 
 Addons / Shaders | module-HorizontalTiltShiftShader | 
@@ -298,25 +287,19 @@ Addons / Shaders | module-KaleidoShader |
 Addons / Shaders | module-LuminosityHighPassShader | 
 Addons / Shaders | module-LuminosityShader | 
 Addons / Shaders | module-MirrorShader | 
-Addons / Shaders | module-NormalMapShader | 
 Addons / Shaders | module-OutputShader | 
-Addons / Shaders | module-PoissonDenoiseShader | 
 Addons / Shaders | module-RGBShiftShader | 
-Addons / Shaders | module-SAOShader | 
 Addons / Shaders | module-SMAAShader | 
-Addons / Shaders | module-SSAOShader | 
-Addons / Shaders | module-SSRShader | 
 Addons / Shaders | module-SepiaShader | 
 Addons / Shaders | module-SobelOperatorShader | 
-Addons / Shaders | module-SubsurfaceScatteringShader | 
+Addons / Shaders | module-TechnicolorShader | 
+Addons / Shaders | module-ToonShader | 
 Addons / Shaders | module-TriangleBlurShader | 
-Addons / Shaders | module-UnpackDepthRGBAShader | 
 Addons / Shaders | module-VelocityShader | 
 Addons / Shaders | module-VerticalBlurShader | 
 Addons / Shaders | module-VerticalTiltShiftShader | 
 Addons / Shaders | module-VignetteShader | 
 Addons / Shaders | module-VolumeShader | 
-Addons / Shaders | module-WaterRefractionShader | 
 Addons / TSL | AfterImageNode (extends Node) | Post processing node for creating an after image effect.
 Addons / TSL | AmbientLightDataNode (extends Node) | Batched data node for ambient lights in dynamic lighting mode.
 Addons / TSL | AnaglyphPassNode (extends StereoCompositePassNode) | A render pass node that creates an anaglyph effect using physically-correct off-axis stereo projection.
@@ -324,12 +307,11 @@ Addons / TSL | BilateralBlurNode (extends Node) | Post processing node for creat
 Addons / TSL | BloomNode (extends Node) | Post processing node for creating a bloom effect.
 Addons / TSL | ChromaticAberrationNode (extends Node) | Post processing node for applying chromatic aberration effect. This effect simulates the color fringing that occurs in real camera lenses by separating and offsetting the red, green, and blue channels.
 Addons / TSL | ClusteredLightsNode (extends LightsNode) | A custom version of `LightsNode` implementing Forward+ clustered shading: the view frustum is subdivided into a 3D grid of clusters (X × Y screen tiles times an exponentially-spaced set of Z depth slices), and each clust
-Addons / TSL | DenoiseNode (extends Node) | Post processing node for denoising data like raw screen-space ambient occlusion output. Denoise can noticeably improve the quality of ambient occlusion but also add quite some overhead to the post processing setup. It's 
+Addons / TSL | DenoiseNode (extends Node) | Denoises the noisy output of a screen-space effect, e.g. AO, GI or reflections, or a texture, e.g. a light map, with the edge-aware à-trous wavelet filter of SVGF. In screen space, `temporalDenoise()` also accumulates th
 Addons / TSL | DepthOfFieldNode (extends Node) | Post processing node for creating depth of field (DOF) effect.
 Addons / TSL | DirectionalLightDataNode (extends Node) | Batched data node for directional lights in dynamic lighting mode.
 Addons / TSL | DotScreenNode (extends Node) | Post processing node for creating dot-screen effect.
 Addons / TSL | DynamicLightsNode (extends LightsNode) | A custom version of `LightsNode` that batches supported analytic lights into uniform arrays and loops.
-Addons / TSL | EnvMapCDFGenerator | Precomputes marginal and conditional CDF textures from an equirectangular HDR environment map for luminance importance sampling.
 Addons / TSL | FSR1Node (extends Node) | Post processing node for applying AMD FidelityFX Super Resolution 1 (FSR 1).
 Addons / TSL | FXAANode (extends Node) | Post processing node for applying FXAA. This node requires sRGB input so tone mapping and color space conversion must happen before the anti-aliasing.
 Addons / TSL | FilmNode (extends Node) | Post processing node for creating a film grain effect.
@@ -337,7 +319,6 @@ Addons / TSL | GTAONode (extends Node) | Post processing node for applying Groun
 Addons / TSL | GaussianBlurNode (extends Node) | Post processing node for creating a gaussian blur effect.
 Addons / TSL | GodraysNode (extends Node) | Post-Processing node for apply Screen-space raymarched godrays to a scene.
 Addons / TSL | HemisphereLightDataNode (extends Node) | Batched data node for hemisphere lights in dynamic lighting mode.
-Addons / TSL | ImportanceSampledEnvironment | Manages a preprocessed HDR environment map (CDF textures, uniforms) and exposes TSL helpers for BRDF-direction lookups and MIS importance sampling.
 Addons / TSL | LensflareNode (extends Node) | Post processing node for adding a bloom-based lens flare effect. This effect requires that you extract the bloom of the scene via a bloom pass first.
 Addons / TSL | Lut3DNode (extends Node) | A post processing node for color grading via lookup tables.
 Addons / TSL | OITPassNode (extends PassNode) | A render pass node that renders the scene with Order-Independent Transparency based on the Weighted Blended OIT technique by McGuire and Bavoil.
@@ -347,6 +328,7 @@ Addons / TSL | PixelationPassNode (extends PassNode) | A special render pass nod
 Addons / TSL | PointLightDataNode (extends Node) | Batched data node for point lights in dynamic lighting mode.
 Addons / TSL | RGBShiftNode (extends Node) | Post processing node for shifting/splitting RGB color channels. The effect separates color channels and offsets them from each other.
 Addons / TSL | RecurrentDenoiseNode (extends Node) | Post processing node for denoising temporally-accumulated screen-space effects such as SSGI (ambient occlusion / indirect diffuse) and SSR (specular reflections).
+Addons / TSL | ReprojectedBeautyNode (extends SampleNode) | Reprojects the beauty of the previous frame into the current one, so screen-space effects like SSR or SSGI can trace it before the beauty of the current frame is rendered. RGB holds the color, alpha the history support (
 Addons / TSL | RetroPassNode (extends PassNode) | A post-processing pass that applies a retro PS1-style effect to the scene.
 Addons / TSL | SMAANode (extends Node) | Post processing node for applying SMAA. Unlike FXAA, this node should be applied before converting colors to sRGB. SMAA should produce better results than FXAA but is also more expensive to execute.
 Addons / TSL | SSAAPassNode (extends PassNode) | A special render pass node that renders the scene with SSAA (Supersampling Anti-Aliasing). This manual SSAA approach re-renders the scene ones for each sample with camera jitter and accumulates the results.
@@ -368,13 +350,17 @@ Addons / TSL | TransitionNode (extends Node) | Post processing node for creating
 Addons / TSL | WebGLNodesHandler | Compatibility loader and builder for TSL Node materials in WebGLRenderer.
 Addons / TSL | module-Bayer | 
 Addons / TSL | module-GroundedSkybox | 
+Addons / TSL | module-ImpostorUtils | 
 Addons / TSL | module-Raymarching | 
 Addons / TSL | module-SoftParticles | 
 Addons / TSL | module-VoronoiNoise | 
 Addons / Textures | FlakesTexture | Utility class for generating a flakes texture image. This image might be used as a normal map to produce a car paint like effect.
 Addons / Transpiler | Transpiler | A class that transpiles shader code from one language into another.
+Addons / Utils | GutterFillGenerator | Fills the gutters of a baked map: the texels outside the charts of a UV atlas, e.g. of a light map or an ambient occlusion map. Texture filtering reads texels on both sides of the border of a chart, and the mip levels of
+Addons / Utils | ImpostorAtlas | The views of an object baked into atlases, drawn by impostors: `azimuths` views around the y axis of the object for each elevation, one column per azimuth and one row per elevation. Each atlas is one output of the bake, 
 Addons / Utils | LDrawUtils | Utility class for LDraw models.
 Addons / Utils | SceneOptimizer | This class can be used to optimized scenes by converting individual meshes into BatchedMesh. This component is an experimental attempt to implement auto-batching in three.js.
+Addons / Utils | SeamStitchGenerator | Stitches the seams of a baked map, e.g. of a light map or an ambient occlusion map. Where a smooth surface is cut into two charts of the UV atlas, bilinear filtering on both sides of the cut reads different texels, so th
 Addons / Utils | ShadowMapViewer | This is a helper for visualising a given light's shadow map. It works for shadow casting lights: DirectionalLight and SpotLight. It renders out the shadow map and displays it on a HUD.
 Addons / Utils | WorkerPool | A simple pool for managing Web Workers.
 Addons / Utils | module-BufferGeometryUtils | 
@@ -443,7 +429,7 @@ Core / Core | Int32BufferAttribute (extends BufferAttribute) | Convenient class 
 Core / Core | Int8BufferAttribute (extends BufferAttribute) | Convenient class that can be used when creating a `Int8` buffer attribute with a plain `Array` instance.
 Core / Core | InterleavedBuffer | "Interleaved" means that multiple attributes, possibly of different types, (e.g., position, normal, uv, color) are packed into a single array buffer.
 Core / Core | InterleavedBufferAttribute | An alternative version of a buffer attribute with interleaved data. Interleaved attributes share a common interleaved data storage (InterleavedBuffer) and refer with different offsets into the buffer.
-Core / Core | Layers | A layers object assigns an 3D object to 1 or more of 32 layers numbered `0` to `31` - internally the layers are stored as a bit mask], and by default all 3D objects are a member of layer `0`.
+Core / Core | Layers | A layers object assigns an 3D object to 1 or more of 32 layers numbered `0` to `31` - internally the layers are stored as a bit mask, and by default all 3D objects are a member of layer `0`.
 Core / Core | Object3D (extends EventDispatcher) | This is the base class for most objects in three.js and provides a set of properties and methods for manipulating objects in 3D space.
 Core / Core | Raycaster | This class is designed to assist with raycasting. Raycasting is used for mouse picking (working out what objects in the 3d space the mouse is over) amongst other things.
 Core / Core | RenderTarget (extends EventDispatcher) | A render target is a buffer where the video card draws pixels for a scene that is being rendered in the background. It is used in different effects, such as applying postprocessing to a rendered image before displaying i
@@ -525,11 +511,11 @@ Core / Lights | PointLightShadow (extends LightShadow) | Represents the shadow c
 Core / Lights | ProjectorLight (extends SpotLight) | A projector light version of SpotLight. Can only be used with WebGPURenderer.
 Core / Lights | RectAreaLight (extends Light) | This class emits light uniformly across the face a rectangular plane. This light type can be used to simulate light sources such as bright windows or strip lighting.
 Core / Lights | SpotLight (extends Light) | This light gets emitted from a single point in one direction, along a cone that increases in size the further from the light it gets.
-Core / Lights | SpotLightShadow (extends LightShadow) | Represents the shadow configuration of directional lights.
+Core / Lights | SpotLightShadow (extends LightShadow) | Represents the shadow configuration of spot lights.
 Core / Loaders | AnimationLoader (extends Loader) | Class for loading animation clips in the JSON format. The files are internally loaded via FileLoader.
 Core / Loaders | AudioLoader (extends Loader) | Class for loading audio buffers. Audios are internally loaded via FileLoader.
 Core / Loaders | BufferGeometryLoader (extends Loader) | Class for loading geometries. The files are internally loaded via FileLoader.
-Core / Loaders | Cache | A simple caching system, used internally by FileLoader. To enable caching across all loaders that use FileLoader, add `THREE.Cache.enabled = true.` once in your app.
+Core / Loaders | Cache | A simple caching system, used internally by FileLoader, ImageLoader and ImageBitmapLoader. To enable caching across all loaders that use these classes, add `THREE.Cache.enabled = true.` once in your app.
 Core / Loaders | CompressedTextureLoader (extends Loader) | Abstract base class for loading compressed texture formats S3TC, ASTC or ETC. Textures are internally loaded via FileLoader.
 Core / Loaders | CubeTextureLoader (extends Loader) | Class for loading cube textures. Images are internally loaded via ImageLoader.
 Core / Loaders | DataTextureLoader (extends Loader) | Abstract base class for loading binary texture formats RGBE, EXR or TGA. Textures are internally loaded via FileLoader.
@@ -548,7 +534,7 @@ Core / Loaders | TextureLoader (extends Loader) | Class for loading textures. Im
 Core / Materials | Line2NodeMaterial (extends NodeMaterial) | This node material can be used to render lines with a size larger than one by representing them as instanced meshes.
 Core / Materials | LineBasicMaterial (extends Material) | A material for rendering line primitives.
 Core / Materials | LineBasicNodeMaterial (extends NodeMaterial) | Node material version of LineBasicMaterial.
-Core / Materials | LineDashedMaterial (extends LineBasicMaterial) | A material for rendering line primitives.
+Core / Materials | LineDashedMaterial (extends LineBasicMaterial) | A material for rendering dashed line primitives.
 Core / Materials | LineDashedNodeMaterial (extends NodeMaterial) | Node material version of LineDashedMaterial.
 Core / Materials | Material (extends EventDispatcher) | Abstract base class for materials.
 Core / Materials | MeshBasicMaterial (extends Material) | A material for drawing geometries in a simple shaded (flat or wireframe) way.
@@ -559,7 +545,7 @@ Core / Materials | MeshLambertMaterial (extends Material) | A material for non-s
 Core / Materials | MeshLambertNodeMaterial (extends NodeMaterial) | Node material version of MeshLambertMaterial.
 Core / Materials | MeshMatcapMaterial (extends Material) | This material is defined by a MatCap (or Lit Sphere) texture, which encodes the material color and shading.
 Core / Materials | MeshMatcapNodeMaterial (extends NodeMaterial) | Node material version of MeshMatcapMaterial.
-Core / Materials | MeshNormalMaterial (extends Material) | A material that maps the normal vectors to RGB colors.
+Core / Materials | MeshNormalMaterial (extends Material) | A material that maps view-space normal vectors to RGB colors.
 Core / Materials | MeshNormalNodeMaterial (extends NodeMaterial) | Node material version of MeshNormalMaterial.
 Core / Materials | MeshPhongMaterial (extends Material) | A material for shiny surfaces with specular highlights.
 Core / Materials | MeshPhongNodeMaterial (extends NodeMaterial) | Node material version of MeshPhongMaterial.
@@ -582,7 +568,7 @@ Core / Materials | ShadowMaterial (extends Material) | This material can receive
 Core / Materials | ShadowNodeMaterial (extends NodeMaterial) | Node material version of ShadowMaterial.
 Core / Materials | SpriteMaterial (extends Material) | A material for rendering instances of Sprite.
 Core / Materials | SpriteNodeMaterial (extends NodeMaterial) | Node material version of SpriteMaterial.
-Core / Materials | VolumeNodeMaterial (extends NodeMaterial) | Volume node material.
+Core / Materials | VolumeNodeMaterial (extends NodeMaterial) | Volume node material. Renders a raymarched volume that is only lit by point, spot and rect area lights; directional, ambient and environment lighting are ignored.
 Core / Math | BezierInterpolant (extends Interpolant) | A Bezier interpolant using cubic Bezier curves with 2D control points.
 Core / Math | Box2 | Represents an axis-aligned bounding box (AABB) in 2D space.
 Core / Math | Box3 | Represents an axis-aligned bounding box (AABB) in 3D space.
@@ -614,7 +600,7 @@ Core / Math | Vector4 | Class representing a 4D vector. A 4D vector is an ordere
 Core / Nodes | AONode (extends LightingNode) | A generic class that can be used by nodes which contribute ambient occlusion to the scene. E.g. an ambient occlusion map node can be used as input for this module. Used in NodeMaterial.
 Core / Nodes | AmbientLightNode (extends AnalyticLightNode) | Module for representing ambient lights as nodes.
 Core / Nodes | AnalyticLightNode (extends LightingNode) | Base class for analytic light nodes.
-Core / Nodes | ArrayElementNode (extends Node) | Base class for representing element access on an array-like node data structures.
+Core / Nodes | ArrayElementNode (extends Node) | Represents the element access on array-like nodes, e.g. vectors, matrices, arrays, uniform arrays, storage buffers and workgroup arrays.
 Core / Nodes | ArrayNode (extends Node) | ArrayNode represents a collection of nodes, typically created using the array function.
 Core / Nodes | AssignNode (extends Node) | These node represents an assign operation. Meaning a node is assigned to another node.
 Core / Nodes | AtomicFunctionNode (extends Node) | `AtomicFunctionNode` represents any function that can operate on atomic variable types within a shader. In an atomic function, any modification to an atomic variable will occur as an indivisible step with a defined order
@@ -641,6 +627,7 @@ Core / Nodes | ContextNode (extends Node) | This node can be used as a context m
 Core / Nodes | ConvertNode (extends Node) | This module is part of the TSL core and usually not used in app level code. It represents a convert operation during the shader generation process meaning it converts the data type of a node to a target data type.
 Core / Nodes | CubeMapNode (extends Node) | This node can be used to automatically convert environment maps in the equirectangular format into the cube map format.
 Core / Nodes | CubeTextureNode (extends TextureNode) | This type of uniform node represents a cube texture.
+Core / Nodes | DeferredNode (extends Node) | Calls a method of the node that the given node resolves to during the build. This makes it possible to call methods of a node that is only known in the build, e.g. `getMap().sample( uv() )` for a TSL function that return
 Core / Nodes | DirectionalLightNode (extends AnalyticLightNode) | Module for representing directional lights as nodes.
 Core / Nodes | EnvironmentNode (extends LightingNode) | Represents a physical model for Image-based lighting (IBL). The environment is defined by an equirectangular or cube texture. `EnvironmentNode` is intended for PBR materials like MeshStandardNodeMaterial.
 Core / Nodes | EventNode (extends Node) | EventNode is a node that executes a callback during specific update phases.
@@ -710,14 +697,12 @@ Core / Nodes | RangeNode (extends Node) | `RangeNode` generates random per-insta
 Core / Nodes | RectAreaLightNode (extends AnalyticLightNode) | Module for representing rect area lights as nodes.
 Core / Nodes | ReferenceAttributeNode (extends Node) | This node binds a buffer attribute that is a property of the rendered object, like the matrices of an instanced mesh. Unlike BufferAttributeNode, the attribute isn't part of the program: each object binds its own attribu
 Core / Nodes | ReferenceBaseNode (extends Node) | Base class for nodes which establishes a reference to a property of another object. In this way, the value of the node is automatically linked to the value of referenced object. Reference nodes internally represent the l
-Core / Nodes | ReferenceElementNode (extends ArrayElementNode) | This class is only relevant if the referenced property is array-like. In this case, `ReferenceElementNode` allows to refer to a specific element inside the data structure via an index.
 Core / Nodes | ReferenceNode (extends Node) | This type of node establishes a reference to a property of another object. In this way, the value of the node is automatically linked to the value of referenced object. Reference nodes internally represent the linked val
 Core / Nodes | ReflectorNode (extends TextureNode) | This node can be used to implement mirror-like flat reflective surfaces.
 Core / Nodes | RenderOutputNode (extends Node) | Normally, tone mapping and color conversion happens automatically just before outputting a pixel to the default (screen) framebuffer. In certain post processing setups this is too late because some effects such as FXAA r
 Core / Nodes | RendererReferenceNode (extends ReferenceBaseNode) | This node is a special type of reference node which is intended for linking renderer properties with node values.
 Core / Nodes | RotateNode (extends Node) | Applies a rotation to the given position node.
 Core / Nodes | SampleNode (extends Node) | Class representing a node that samples a value using a provided callback function.
-Core / Nodes | ScreenNode (extends Node) | This node provides a collection of screen related metrics. Depending on ScreenNode#scope, the nodes can represent resolution or viewport data as well as fragment or uv coordinates.
 Core / Nodes | SetNode (extends Node) | This module is part of the TSL core and usually not used in app level code. `SetNode` represents a set operation which means it is used to implement any `setXYZW()`, `setRGBA()` and `setSTPQ()` method invocations on node
 Core / Nodes | ShadowBaseNode (extends Node) | Base class for all shadow nodes.
 Core / Nodes | ShadowMaskModel (extends LightingModel) | Represents lighting model for a shadow material. Used in ShadowNodeMaterial.
@@ -726,8 +711,8 @@ Core / Nodes | SplitNode (extends Node) | This module is part of the TSL core an
 Core / Nodes | SpotLightNode (extends AnalyticLightNode) | Module for representing spot lights as nodes.
 Core / Nodes | StackNode (extends Node) | Stack is a helper for Nodes that need to produce stack-based code instead of continuous flow. They are usually needed in cases like `If`, `Else`.
 Core / Nodes | StackTrace | Class representing a stack trace for debugging purposes.
-Core / Nodes | StorageArrayElementNode (extends ArrayElementNode) | This class enables element access on instances of StorageBufferNode. In most cases, it is indirectly used when accessing elements with the StorageBufferNode#element method.
 Core / Nodes | StorageBufferNode (extends BufferNode) | This node is used in context of compute shaders and allows to define a storage buffer for data. A typical workflow is to create instances of this node with the convenience functions `attributeArray()` or `instancedArray(
+Core / Nodes | StorageStructNode (extends StorageBufferNode) | A storage buffer bound as a single struct instead of an array of elements. This allows the struct's last member to be a runtime-sized array, whose length follows the size of the bound buffer. A typical use is a queue wit
 Core / Nodes | StorageTexture3DNode (extends StorageTextureNode) | This special version of a texture node can be used to write data into a 3D storage texture with a compute shader.
 Core / Nodes | StorageTextureNode (extends TextureNode) | This special version of a texture node can be used to write data into a storage texture with a compute shader.
 Core / Nodes | StructNode (extends Node) | StructNode allows to create custom structures with multiple members. This can also be used to define structures in attribute and uniform data.
@@ -741,7 +726,6 @@ Core / Nodes | TextureSizeNode (extends Node) | A node that represents the dimen
 Core / Nodes | ToneMappingNode (extends Node) | This node represents a tone mapping operation.
 Core / Nodes | ToonLightingModel (extends LightingModel) | Represents the lighting model for a toon material. Used in MeshToonNodeMaterial.
 Core / Nodes | ToonOutlinePassNode (extends PassNode) | Represents a render pass for producing a toon outline effect on compatible objects. Only 3D objects with materials of type `MeshToonMaterial` and `MeshToonNodeMaterial` will receive the outline.
-Core / Nodes | UniformArrayElementNode (extends ArrayElementNode) | Represents the element access on uniform array nodes.
 Core / Nodes | UniformArrayNode (extends BufferNode) | Similar to BufferNode this module represents array-like data as uniform buffers. Unlike BufferNode, it can handle more common data types in the array (e.g `three.js` primitives) and automatically manage buffer padding. I
 Core / Nodes | UniformGroupNode (extends Node) | This node can be used to group single instances of UniformNode and manage them as a uniform buffer.
 Core / Nodes | UniformNode (extends InputNode) | Class for representing a uniform.
@@ -755,8 +739,7 @@ Core / Nodes | ViewportDepthNode (extends Node) | This node offers a collection 
 Core / Nodes | ViewportDepthTextureNode (extends ViewportTextureNode) | Represents the depth of the current viewport as a texture. This module can be used in combination with viewport texture to achieve effects that require depth evaluation.
 Core / Nodes | ViewportSharedTextureNode (extends ViewportTextureNode) | `ViewportTextureNode` creates an internal texture for each node instance. This module shares a texture across all instances of `ViewportSharedTextureNode`. It should be the first choice when using data of the default/scr
 Core / Nodes | ViewportTextureNode (extends TextureNode) | A special type of texture node which represents the data of the current viewport as a texture. The module extracts data from the current bound framebuffer with a copy operation so no extra render pass is required to prod
-Core / Nodes | VolumetricLightingModel (extends LightingModel) | VolumetricLightingModel class extends the LightingModel to implement volumetric lighting effects. This model calculates the scattering and transmittance of light through a volumetric medium. It dynamically adjusts the di
-Core / Nodes | WorkgroupInfoElementNode (extends ArrayElementNode) | Represents an element of a 'workgroup' scoped buffer.
+Core / Nodes | VolumetricLightingModel (extends LightingModel) | VolumetricLightingModel class extends the LightingModel to implement volumetric lighting effects. This model calculates the scattering and transmittance of light through a volumetric medium. The rays are marched from the
 Core / Nodes | WorkgroupInfoNode (extends Node) | A node allowing the user to create a 'workgroup' scoped buffer within the context of a compute shader. Typically, workgroup scoped buffers are created to hold data that is transferred from a global storage scope into a l
 Core / Objects | BatchedMesh (extends Mesh) | A special version of a mesh with multi draw batch rendering support. Use this class if you have to render a large number of objects with the same material but with different geometries or world transformations. The usage
 Core / Objects | Bone (extends Object3D) | A bone which is part of a Skeleton. The skeleton in turn is used by the SkinnedMesh.
@@ -777,8 +760,9 @@ Core / Renderers | BlendMode | Represents blending configuration.
 Core / Renderers | BundleGroup (extends Group) | A specialized group which enables applications access to the Render Bundle API of WebGPU. The group with all its descendant nodes are considered as one render bundle and processed as such by the renderer.
 Core / Renderers | CanvasTarget (extends EventDispatcher) | CanvasTarget is a class that represents the final output destination of the renderer.
 Core / Renderers | CubeRenderTarget (extends RenderTarget) | This class represents a cube render target. It is a special version of `WebGLCubeRenderTarget` which is compatible with `WebGPURenderer`.
-Core / Renderers | DirectRenderPipeline (extends RenderPipeline) | An alternative render pipeline that applies output processing directly in material shaders. This avoids the intermediate framebuffer and output pass used by Renderer, but changes blending and is not compatible with mater
+Core / Renderers | DirectRenderPipeline (extends RenderPipeline) | An alternative render pipeline that applies output processing directly in material shaders. This avoids the intermediate framebuffer and output pass used by Renderer.
 Core / Renderers | GLSLNodeBuilder (extends NodeBuilder) | A node builder targeting GLSL.
+Core / Renderers | GPUTimer | Measures the GPU time of the render and compute passes issued between GPUTimer#begin and GPUTimer#end, from the start of the first pass to the end of the last one.
 Core / Renderers | IndirectStorageBufferAttribute (extends StorageBufferAttribute) | This special type of buffer attribute is intended for compute shaders. It can be used to encode draw parameters for indirect draw calls.
 Core / Renderers | Info | This renderer module provides a series of statistical information about the GPU memory and the rendering process. Useful for debugging and monitoring.
 Core / Renderers | InspectorBase (extends EventDispatcher) | InspectorBase is the base class for all inspectors. Can only be used with WebGPURenderer.
@@ -794,23 +778,23 @@ Core / Renderers | StorageArrayTexture (extends Texture) | This special type of 
 Core / Renderers | StorageBufferAttribute (extends BufferAttribute) | This special type of buffer attribute is intended for compute shaders. In earlier three.js versions it was only possible to update attribute data on the CPU via JavaScript and then upload the data to the GPU. With the ne
 Core / Renderers | StorageInstancedBufferAttribute (extends InstancedBufferAttribute) | This special type of instanced buffer attribute is intended for compute shaders. In earlier three.js versions it was only possible to update attribute data on the CPU via JavaScript and then upload the data to the GPU. W
 Core / Renderers | StorageTexture (extends Texture) | This special type of texture is intended for compute shaders. It can be used to compute the data of a texture with a compute shader.
-Core / Renderers | TimestampQueryPool | Abstract base class of a timestamp query pool.
+Core / Renderers | TimestampQueryPool | Abstract base class of a timestamp query pool. While GPU timers are active, the backend allocates queries for its render and compute calls. Each query keeps the timers that were active when it was allocated and adds its 
 Core / Renderers | WGSLNodeBuilder (extends NodeBuilder) | A node builder targeting WGSL.
-Core / Renderers | WGSLNodeFunction (extends NodeFunction) | This class represents a WSL node function.
+Core / Renderers | WGSLNodeFunction (extends NodeFunction) | This class represents a WGSL node function.
 Core / Renderers | WGSLNodeParser (extends NodeParser) | A WGSL node parser.
 Core / Renderers | WebGL3DRenderTarget (extends WebGLRenderTarget) | A 3D render target used in context of WebGLRenderer.
 Core / Renderers | WebGLArrayRenderTarget (extends WebGLRenderTarget) | An array render target used in context of WebGLRenderer.
 Core / Renderers | WebGLCubeRenderTarget (extends WebGLRenderTarget) | A cube render target used in context of WebGLRenderer.
 Core / Renderers | WebGLRenderTarget (extends RenderTarget) | A render target used in context of WebGLRenderer.
 Core / Renderers | WebGLRenderer | This renderer uses WebGL 2 to display scenes.
-Core / Renderers | WebGLTimestampQueryPool (extends TimestampQueryPool) | Manages a pool of WebGL timestamp queries for performance measurement. Handles creation, execution, and resolution of timer queries using WebGL extensions.
+Core / Renderers | WebGLTimestampQueryPool (extends TimestampQueryPool) | Manages the WebGL timer queries of GPU timers. While timers are active, a `TIME_ELAPSED` query measures the render and compute calls. The query restarts when a timer begins or ends, so each query adds its elapsed time to
 Core / Renderers | WebGPURenderer (extends Renderer) | This renderer is the new alternative of `WebGLRenderer`. `WebGPURenderer` has the ability to target different backends. By default, the renderer tries to use a WebGPU backend if the browser supports WebGPU. If not, `WebG
-Core / Renderers | WebGPUTimestampQueryPool (extends TimestampQueryPool) | Manages a pool of WebGPU timestamp queries for performance measurement. Extends the base TimestampQueryPool to provide WebGPU-specific implementation.
+Core / Renderers | WebGPUTimestampQueryPool (extends TimestampQueryPool) | Manages a pool of WebGPU timestamp queries for GPU timers. Each pass writes a begin and an end timestamp, a timer measures from the earliest begin to the latest end of its passes.
 Core / Renderers | WebXRDepthSensing | A XR module that manages the access to the Depth Sensing API.
 Core / Renderers | WebXRManager (extends EventDispatcher) | This class represents an abstraction of the WebXR Device API and is internally used by WebGLRenderer. `WebXRManager` also provides a public interface that allows users to enable/disable XR and perform XR related tasks li
 Core / Renderers | XRManager (extends EventDispatcher) | The XR manager is built on top of the WebXR Device API to manage XR sessions with renderer backends.
 Core / Renderers | module-UniformsUtils | Provides utility functions for managing uniforms.
-Core / Scenes | Fog | This class can be used to define a linear fog that grows linearly denser with the distance.
+Core / Scenes | Fog | This class can be used to define a range fog that smoothly grows denser from no fog at `near` to full fog at `far`. The distance is measured as depth along the camera's view direction.
 Core / Scenes | FogExp2 | This class can be used to define an exponential squared fog, which gives a clear view near the camera and a faster than exponentially densening fog farther from the camera.
 Core / Scenes | Scene (extends Object3D) | Scenes allow you to set up what is to be rendered and where by three.js. This is where you place 3D objects like meshes, lines or lights.
 Core / Textures | CanvasTexture (extends Texture) | Creates a texture from a canvas element.

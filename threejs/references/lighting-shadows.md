@@ -1,6 +1,6 @@
 # Lighting, shadows, environment, and color management
 
-When to read this: you are adding or tuning lights, shadows (including cascaded/tiled), image-based lighting (HDR/PMREM/RoomEnvironment), light probes, area lights, baked light maps, many-light setups on WebGPU, or debugging "too dark / too bright / shadow wrong". Covers WebGLRenderer and WebGPURenderer differences. Version: three r187.
+When to read this: you are adding or tuning lights, shadows (including cascaded/tiled), image-based lighting (HDR/PMREM/RoomEnvironment), light probes, area lights, baked light maps, many-light setups on WebGPU, or debugging "too dark / too bright / shadow wrong". Covers WebGLRenderer and WebGPURenderer differences. Version: three r188.
 
 ## Contents
 1. Color management essentials
@@ -47,14 +47,15 @@ Since r155 lights use physical units; `renderer.useLegacyLights` / `physicallyCo
 | `SpotLight` | candela (cd) | `power = intensity * PI` (lm). Same cone-independent intensity |
 | `DirectionalLight` | lux (illuminance), unitless in practice | Sunny day ~ 50000-100000 lx physically; in practice use 2-5 with tone mapping unless you go full physical |
 | `HemisphereLight` | lux-like (irradiance) | Example uses 0.0001 lx (moonless night) to 50000 lx (direct sun) with matching exposure (`webgl_lights_physical.html`) |
-| `AmbientLight` | unitless multiplier | `color = materialColor * light.color * light.intensity` (flat, no shading) |
+| `AmbientLight` | unitless multiplier | diffuse `materialColor * light.color * light.intensity` (flat, no shading); since r188 also a specular reflection on Standard/Physical |
 | `RectAreaLight` | luminance-like (nits); `power` getter exists | Needs PBR material; `intensity` ~ 5-10 for visible results in the manual |
-| `LightProbe` | unitless multiplier of SH irradiance | |
+| `LightProbe` | none | deprecated r188: no longer contributes to lighting (section 10) |
 | `scene.environment` | scaled by `scene.environmentIntensity` (and per material `envMapIntensity`) | |
 
 - `distance` (default 0): 0 = infinite range with inverse-square falloff. > 0 = hard-ish cutoff at that range (not physical; use only for culling/perf). `decay` default 2 (physical; do not change normally).
 - Reasonable starting values when not using physical units: `PointLight(0xffffff, 50..150)` at 5-10 units away (the manual uses 150 at 10 units), `SpotLight` ~ 100-500, `DirectionalLight` 2-4, `HemisphereLight` 1-2, environment intensity 1.
 - Physical workflow: pick units (meters), set `renderer.toneMapping`, tune `toneMappingExposure` (example: `Math.pow(exposure, 5)`), light by `power`.
+- r188: `AmbientLight` and `HemisphereLight` also add specular reflections to `MeshStandardMaterial`/`MeshPhysicalMaterial` (both renderers). Without an environment map metals no longer render black, and rough surfaces get brighter at grazing angles. Used as a fill next to `scene.environment`, the fill now reflects too: lower its `intensity`.
 
 ---
 
@@ -78,9 +79,9 @@ scene.add(spot, spot.target);
 | HemisphereLight | no | cheap; good ambient substitute with Directional |
 | DirectionalLight | yes (ortho frustum) | cheap; rotation is ignored (position -> `target`); `light.target` must be added to scene to move it |
 | PointLight | yes (cube, 6 renders) | shadows are 6x scene draws; avoid casting from many |
-| SpotLight | yes (perspective, 1 render) | `angle` drives shadow camera fov; `map` texture (cookie) requires `castShadow = true` |
+| SpotLight | yes (perspective, 1 render) | `angle` drives shadow camera fov; `map` texture (cookie) is projected through the shadow camera frustum and works with or without `castShadow` |
 | RectAreaLight | no | PBR materials only (`MeshStandardMaterial`/`MeshPhysicalMaterial`); needs LTC data init (section 11); no `target`, use rotation or `lookAt` |
-| LightProbe | no | diffuse-only SH; cheap |
+| LightProbe | no | deprecated r188: lights nothing on either renderer; use `scene.environment` or a `LightProbeGrid` (section 10) |
 | SunLight (addon) | yes (2 cascades) | no target; direction from position (section 14) |
 | ProjectorLight, IESSpotLight | yes (SpotLight subclasses) | WebGPURenderer only |
 
@@ -114,6 +115,8 @@ Material must be lit (`MeshBasicMaterial` ignores shadows; Lambert/Phong/Standar
 | `autoUpdate` | true | per-light; set false for static scenes then set `needsUpdate = true` for one refresh |
 | `needsUpdate` | false | forces update on next render when `autoUpdate = false` |
 | `biasNode` | null | WebGPU only; overrides `bias` |
+| `shadowNode` | null | WebGPU only; custom shadow node that replaces the light's default one (CSM, tiles: sections 6, 7); not transferred by `copy()`/`clone()` |
+| `filterNode` | null | WebGPU only; custom filter function that replaces the filter chosen by `renderer.shadowMap.type` |
 
 SpotLightShadow extra: `focus` (0..1, shadow camera fov as fraction of the spot's cone; default 1), `aspect`.
 Renderer-level (WebGL): `renderer.shadowMap.autoUpdate`, `renderer.shadowMap.needsUpdate`. WebGPURenderer: `renderer.shadowMap.enabled/type`; `renderer.shadowMap.transmitted = true` needed when using `material.castShadowNode` (see `webgpu_shadowmap_opacity.html`).
@@ -157,7 +160,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;   // default recommended
 | `PCFSoftShadowMap` (2) | DEPRECATED since r186 and REMOVED: setting it logs a warning and uses `PCFShadowMap` (both WebGLShadowMap and WebGPU Renderer). Use `PCFShadowMap` + `shadow.radius`. |
 | `VSMShadowMap` (3) | variance shadow maps: soft, blur via `radius`/`blurSamples`; light bleeding artifacts; all receivers also cast shadows; point lights fall back to standard (VSM not applied to PointLightShadow in WebGPU) |
 
-WebGPU: `TileShadowNode` does not support VSM. PCSS (contact-hardening) is a WebGL example (`webgl_shadowmap_pcss.html`) that patches the shadow shader chunk; no built-in API.
+WebGPU: `TileShadowNode` does not support VSM. PCSS (contact-hardening) has no built-in API; the WebGL example `webgl_shadowmap_pcss` that patched the shadow shader chunk was removed in r188.
 
 ---
 
@@ -175,7 +178,7 @@ const csm = new CSM({
   lightDirection: new THREE.Vector3(1, -1, 1).normalize(),
   camera,                                             // the view camera
 });
-csm.fade = true;                                      // blend between cascades
+csm.fade = true; csm.updateFrustums();                // blend between cascades (a property, not a constructor option)
 scene.traverse((o) => { if (o.isMesh) csm.setupMaterial(o.material); });  // EVERY material that receives CSM shadows
 // each frame, before render:
 camera.updateMatrixWorld(); csm.update();
@@ -228,7 +231,7 @@ const tsm = new TileShadowNode(dirLight, { tilesX: 2, tilesY: 2 });       // opt
 dirLight.shadow.shadowNode = tsm;
 scene.add(dirLight, new TileShadowNodeHelper(tsm));                        // helper optional (debug)
 ```
-Not supported with `VSMShadowMap`. Static-frustum alternative to CSM (cascades follow the view; tiles divide a fixed area). Example: `webgpu_shadowmap_array.html`. (`webgpu_lights_tiled.html` does not exist in r187; see Doc gaps.)
+Not supported with `VSMShadowMap`. Static-frustum alternative to CSM (cascades follow the view; tiles divide a fixed area). Example: `webgpu_shadowmap_array.html`. (`webgpu_lights_tiled.html` does not exist in r188; see Doc gaps.)
 
 ---
 
@@ -237,8 +240,8 @@ Not supported with `VSMShadowMap`. Static-frustum alternative to CSM (cascades f
 - **Fake blob shadow:** textured plane just above the ground (`position.y = 0.001`), `MeshBasicMaterial({ map, transparent: true, depthWrite: false })`; fade opacity with height. No lights needed, great for mobile.
 - **`ShadowMesh`** (`three/addons/objects/ShadowMesh.js`): flattens a mesh onto one plane: `const s = new ShadowMesh(cube); scene.add(s); s.update(plane, lightPosition4D)` (Vector4, w=1 for point light). Hard shadow on one flat plane only. Example `webgl_shadowmesh.html`.
 - **Contact shadows:** render depth from below into a render target and blur (`webgl_shadow_contact.html`, `webgpu_shadow_contact.html`).
-- **Baked light maps / AO:** section 12. **`ProgressiveLightMap`** accumulates soft baked shadows at runtime (`three/addons/misc/ProgressiveLightMap.js`, WebGL; `ProgressiveLightMapGPU.js` for WebGPU): `const p = new ProgressiveLightMap(renderer, 1024); p.addObjectsToLightMap([...objects]); p.update(camera)` each frame while jittering lights; it rewrites objects' lightmaps and UV channel 1 (`uv1`), so objects must not need that channel. Examples `webgl_shadowmap_progressive.html`, `webgpu_shadowmap_progressive.html`.
-- **`LightMapper`** (r187, WebGPU only, `three/addons/lighting/LightMapper.js`): bakes indirect diffuse into a light map from any TSL irradiance function, e.g. `new LightMapper(renderer, size, (p, n) => lightProbeGridIrradiance(probes, p, n))`; `addObjects(meshes)`, then `update()` per frame (progressive) or bake N samples at once (max 256). Needs `uv1` light-map UVs; call `reset()` after moving geometry or lights.
+- **Baked light maps / AO:** section 12. **`ProgressiveLightMap`** accumulates soft baked shadows at runtime. WebGPURenderer only since r188: the WebGL `three/addons/misc/ProgressiveLightMap.js` was removed and has no WebGL replacement. `import { ProgressiveLightMap } from 'three/addons/misc/ProgressiveLightMapGPU.js'; const p = new ProgressiveLightMap(renderer, 1024); p.addObjectsToLightMap([...objects]); p.update(camera)` each frame while jittering lights; it rewrites objects' lightmaps and UV channel 1 (`uv1`), so objects must not need that channel. Example `webgpu_baking_shadowmap.html` (named `webgpu_shadowmap_progressive` before r188).
+- **`LightMapper`** (r187, WebGPU only, `three/addons/lighting/LightMapper.js`): bakes indirect diffuse into a light map from any TSL irradiance function `(position, normal) => node`, e.g. `new LightMapper(renderer, size, rayTracedRadiosityIrradiance(radiosity))` with a `RayTracedRadiosity` (r188, `three/addons/lighting/RayTracedRadiosity.js`, WebGPU backend, needs `three-mesh-bvh`) after `radiosity.update(renderer, scene)`; `lightProbeGridIrradiance()` was removed in r188. `addObjects(meshes)`, then `update()` per frame (progressive) or `update(n)` to bake n samples at once (without the `float32-blendable` renderer feature samples accumulate in half float and stop at 1024). Needs `uv1` light-map UVs; call `reset()` after moving geometry or lights. Example `webgpu_baking_lightmap.html`.
 - One shadow-casting directional light + hemisphere/environment fill is the usual budget.
 
 ---
@@ -249,7 +252,7 @@ Not supported with `VSMShadowMap`. Static-frustum alternative to CSM (cascades f
 
 ### From an HDR equirect (best quality)
 ```js
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';       // also RGBELoader.js, EXRLoader.js, UltraHDRLoader.js
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';       // also EXRLoader.js, UltraHDRLoader.js
 const hdr = await new HDRLoader().loadAsync('studio_2k.hdr');
 hdr.mapping = THREE.EquirectangularReflectionMapping;
 scene.environment = hdr;           // WebGL converts equirect to PMREM internally (cached); explicit PMREM below gives control
@@ -278,7 +281,7 @@ scene.environment = pmrem.fromScene(env, 0.04).texture;    // soft studio lighti
 env.dispose();
 ```
 - `RoomEnvironment`: production-grade neutral studio (from model-viewer). `DebugEnvironment`: dev-only simple room. `ColorEnvironment(color)`: uniform ambient IBL of one color.
-- `ImportanceSampledEnvironment` (TSL, WebGPU): preprocesses an HDR environment into luminance CDF textures to do BRDF/MIS importance sampling (used by path-tracing/SSR-miss techniques; not needed for ordinary IBL).
+- `ImportanceSampledEnvironment` (TSL environment importance sampling) was removed in r188, with its API page.
 
 ### Ground projection and live reflections
 - `GroundedSkybox(envMap, height, radius)` (`three/addons/objects/GroundedSkybox.js`): ground-projected skybox mesh; `skybox.position.y = height`; use alongside the same texture as `scene.environment`.
@@ -291,17 +294,17 @@ Gotchas: HDR must be float/half-float (loaders handle); `scene.environment` + se
 
 ## 10. Light probes and spherical harmonics
 
-A `LightProbe` stores diffuse irradiance as 9 SH coefficients (`SphericalHarmonics3`, `.sh.coefficients`: 9 `Vector3`). Position is NOT used in lighting; one global ambient-like diffuse term.
+`LightProbe` (one global diffuse term, 9 SH coefficients) is deprecated since r188 and no longer contributes to lighting on either renderer. The constructor warns, `LightProbeGenerator.fromCubeTexture()` / `fromCubeRenderTarget()` return an empty probe, and `LightProbeHelper` (also `LightProbeHelperGPU`) renders nothing. The examples `webgl_lightprobe`, `webgl_lightprobe_cubecamera`, `webgpu_lightprobe` and `webgpu_lightprobe_cubecamera` were removed. Replacements:
 ```js
-import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
-import { LightProbeHelper } from 'three/addons/helpers/LightProbeHelper.js';   // WebGPU: LightProbeHelperGPU.js
-const probe = new THREE.LightProbe();
+scene.environment = cubeTexture;     // ambient from a cubemap: diffuse irradiance + reflections (section 9)
+// or one baked probe: a 1x1x1 grid. It only lights surfaces inside its bounds, so size it to cover the lit area.
+import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js';   // WebGPU: LightProbeGrid.js
+const probe = new LightProbeGridWebGL(40, 20, 40, 1, 1, 1);     // width, height, depth, then probes per axis
+probe.position.set(0, 10, 0);
+probe.bake(renderer, scene, { cubemapSize: 32 });
 scene.add(probe);
-probe.copy(LightProbeGenerator.fromCubeTexture(cubeTexture));    // sync, from CubeTexture
-// from a render target (async, RGBA required): probe.copy(await LightProbeGenerator.fromCubeRenderTarget(renderer, cubeRT));
-probe.intensity = 1;
 ```
-Use for cheap ambient from a cubemap, or XR light estimation. Examples `webgl_lightprobe.html`, `webgl_lightprobe_cubecamera.html`.
+`SphericalHarmonics3` stays in core as a math class. XR light estimation: `XREstimatedLight.lightProbe` is such a 1x1x1 grid since r188 (`xr-audio.md`).
 
 ### Position-dependent GI: `LightProbeGrid`
 3D grid of L2 SH probes baked from the scene; adding it to the scene lights lit materials with local diffuse GI.
@@ -312,11 +315,11 @@ import { LightProbeGridHelper } from 'three/addons/helpers/LightProbeGridHelper.
 const grid = new LightProbeGrid(5.6, 4.7, 5.6, 6, 6, 6);          // width,height,depth (world), probes per axis (defaults from size)
 grid.position.set(0, 2.35, 0);                                    // volume is centered on position
 scene.add(grid);
-await grid.bake(renderer, scene, { cubemapSize: 32, near: 0.05, far: 20, bounces: 1 });   // also sampleCount (512), start/count/pass for incremental
+await grid.bake(renderer, scene, { cubemapSize: 32, near: 0.05, far: 20, bounces: 1 });   // also start/count/pass for incremental
 grid.priority = 1;                                                // r187: where grids overlap, highest priority wins (ties: newest grid); `falloff` was removed
 // WebGL: import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js' (same bake API); helper LightProbeGridHelperWebGL
 ```
-Bake at load/offline; GPU-resident (no CPU readback); shadow-casting `SunLight`s are temporarily replaced by directional lights during bake. Examples `webgpu_lightprobes.html`, `webgl_lightprobes.html`, `*_lightprobes_complex`, `*_lightprobes_sponza`. Also `examples/jsm/lighting/vxgi` (voxel GI experiment; not documented in api/).
+Bake at load/offline; GPU-resident (no CPU readback); shadow-casting `SunLight`s are temporarily replaced by directional lights during bake. A grid only lights surfaces inside its bounds; its `intensity` scales the result. Examples `webgpu_lightprobes.html`, `webgl_lightprobes.html`, `*_lightprobes_complex`, `*_lightprobes_sponza`. r188 adds `LightProbeGridVoxelBaker` (`three/addons/lighting/LightProbeGridVoxelBaker.js`, WebGPU): a voxel-traced bake into a `LightProbeGrid`, spread over frames (`voxelizeScene(scene)`, `startBake(renderer, scene)`, then `step(renderer)` per frame until `progress` is 1); it supports one `DirectionalLight` or `SunLight`, sky and emissive surfaces only, use `grid.bake()` for other lights. Example `webgpu_baking_lightprobes.html`. Also `examples/jsm/lighting/vxgi` (voxel GI experiment; `api/VXGIVolume.md`, `api/VXGINode.md`).
 
 ---
 
@@ -344,10 +347,10 @@ Rules: only `MeshStandardMaterial`/`MeshPhysicalMaterial` respond; no shadows; n
 ## 12. Baked light maps and AO
 
 ```js
-material.lightMap = bakedTexture;        // adds baked light to indirect; works in Basic/Lambert/Phong/Standard/Physical
+material.lightMap = lightTexture;        // adds baked light to indirect; works in Basic/Lambert/Phong/Standard/Physical
 material.lightMapIntensity = 1;
 material.aoMap = aoTexture;              // ambient occlusion, affects indirect only
-material.aoMapIntensity = 1;
+material.aoMapIntensity = 1;             // range [0,1]; above 1 gives artifacts in strongly occluded areas
 lightTexture.channel = 1;                // which UV set to use: 0 = uv, 1 = uv1, 2 = uv2, 3 = uv3 (Texture.channel, default 0)
 aoTexture.channel = 1;
 lightTexture.colorSpace = THREE.LinearSRGBColorSpace;  // EXR/HDR baked data is linear; sRGB for baked PNG/JPG color
@@ -355,7 +358,8 @@ lightTexture.colorSpace = THREE.LinearSRGBColorSpace;  // EXR/HDR baked data is 
 - `uv2` as an attribute name was replaced by the per-texture `channel` mechanism: the geometry attribute must be named `uv1` (or `uv2`/`uv3`) and the texture `channel` set to match (GLTF `TEXCOORD_1` becomes `uv1`).
 - Lightmap UVs must be non-overlapping unwraps; a lightmap and a color map may use different channels.
 - Baked lights are static: remove the corresponding real lights for those objects to avoid double lighting.
-- Tools: DCC bake (Blender), or `ProgressiveLightMap` at runtime (section 8). Example: `webgpu_materials_lightmap.html`.
+- r188: `MeshStandardMaterial`/`MeshPhysicalMaterial` use multi-bounce AO, so occlusion is noticeably weaker on bright and metallic surfaces for every AO source. To compensate, re-bake or darken the `aoMap` (screen-space AO: raise `scale` of `GTAONode` or `intensity` of `SSAONode`). Do not raise `aoMapIntensity` above `1`.
+- Tools: DCC bake (Blender), or `ProgressiveLightMap` / `LightMapper` at runtime (WebGPU only, section 8). Example: `webgpu_materials_lightmap.html`.
 
 ---
 
@@ -375,13 +379,13 @@ renderer.lighting = new DynamicLighting({ maxDirectionalLights: 8, maxPointLight
 // Lights batched into uniform arrays: adding/removing supported lights does NOT recompile materials. Fixed caps per type.
 ```
 Pick Clustered for very many point lights, Dynamic for scenes whose light count changes at runtime (spawn/despawn). Also `webgpu_lights_selective.html` (per-object light sets) and `webgpu_lights_custom.html` (custom lighting model).
-WebGL has no equivalent: budget a handful of lights; use emissive meshes + light probes/baked maps for the rest, or `InstancedMesh` with emissive materials.
+WebGL has no equivalent: budget a handful of lights; use emissive meshes + light probe grids (`LightProbeGridWebGL`)/baked maps for the rest, or `InstancedMesh` with emissive materials.
 
 ---
 
 ## 14. Special lights
 
-- **`SpotLight.map`**: texture "cookie" modulating light color (requires `castShadow = true`). 
+- **`SpotLight.map`**: texture "cookie" projected from the light, multiplied into the light color; uses the shadow camera frustum (`shadow.focus`) and works with or without `castShadow`. 
 - **`ProjectorLight`** (WebGPU only, `THREE.ProjectorLight`, extends SpotLight): projects `map` (image/video texture) like a projector; `aspect` (null = texture aspect), uses `shadow.focus`; example `webgpu_lights_projector.html`.
 - **`IESSpotLight`** (WebGPU only, `THREE.IESSpotLight`): `iesMap` from `IESLoader` (`three/addons/loaders/IESLoader.js`); intensity in cd (example uses 500); example `webgpu_lights_ies_spotlight.html`.
 - **`SunLight`**: section 6.
@@ -401,7 +405,7 @@ WebGL has no equivalent: budget a handful of lights; use emissive meshes + light
 | `CameraHelper(light.shadow.camera)` | `scene.add(h)` | shows the shadow frustum; `h.update()` after camera edit; must be in scene |
 | `CSMHelper(csm)` | `scene.add(h)` | `update()` per frame; works with `CSM` and `CSMShadowNode` |
 | `TileShadowNodeHelper(tsm)` | `scene.add(h)` | debug planes/cameras |
-| `LightProbeHelper(probe, size)` | `scene.add(h)` | WebGL; `LightProbeHelperGPU` for WebGPU |
+| `LightProbeHelper(probe, size)` | - | deprecated r188: renders nothing (also `LightProbeHelperGPU`); use the grid helpers below |
 | `LightProbeGridHelper(grid)` / `LightProbeGridHelperWebGL(grid)` | `scene.add(h)` | sphere per probe |
 
 Helpers are debug only: `dispose()` and remove in production. Shadow debugging: `renderer.shadowMap` viewer example `webgl_shadowmap_viewer.html`; temporarily set `mapSize` low to see texel size; check `light.shadow.map` after one render.
@@ -423,6 +427,8 @@ Helpers are debug only: `dispose()` and remove in production. Shadow debugging: 
 | Light seems to do nothing | `DirectionalLight` aimed at `target` not added to scene; Ambient/Hemisphere have no direction; material is `MeshBasic`; `intensity` far too small for physical units (point light needs ~50+ cd at a few meters). |
 | Everything blown out after upgrading | Legacy light intensities; use physical values; check environment AND lights both enabled; adjust `toneMappingExposure`. |
 | PBR model looks dead/flat gray | No `scene.environment`; add `RoomEnvironment` or HDR. |
+| Look changed after upgrading to r188 | `AmbientLight`/`HemisphereLight` fill now also reflects on Standard/Physical (lower its `intensity` when an env map is set); multi-bounce AO weakens occlusion on bright and metallic surfaces (re-bake or darken `aoMap`); rough env-lit materials differ slightly. |
+| `LightProbe` has no effect | Deprecated r188, not evaluated by either renderer; use `scene.environment` or a `LightProbeGrid` / `LightProbeGridWebGL` (section 10). |
 | RectAreaLight shows strange | `RectAreaLightUniformsLib.init()` (WebGL) / `RectAreaLightNode.setLTC(...)` (WebGPU) missing; non-PBR material. |
 | Rendering lag when toggling lights | Light count changes -> shader recompile (WebGL). Pre-create the lights and set `intensity = 0` instead of adding/removing or toggling `visible` (which changes the light list). On WebGPU use `DynamicLighting`. |
 | VSM artifacts | Light bleeding; raise `radius`/`blurSamples`, lower bias; or use `PCFShadowMap`. |
@@ -436,18 +442,15 @@ Checklist for a standard outdoor scene: `HemisphereLight` (or `scene.environment
 
 ## 17. Doc gaps
 
-- `webgpu_lights_tiled.html` does not exist in r187 examples; tiled shadows are shown in `webgpu_shadowmap_array.html`; tiled/clustered lights in `webgpu_lights_clustered.html` and `webgpu_lights_clustered_city.html` (new in r187).
-- Local docs do not state units for `DirectionalLight` (lux) or `RectAreaLight` (nits) intensity; they are inferred from `webgl_lights_physical.html` and upstream conventions.
-- `api/SpotLightShadow.md` description says "directional lights" (typo upstream). `api/SpotLightHelper.md` constructor type lists `HemisphereLight` (typo; takes SpotLight).
+- `webgpu_lights_tiled.html` does not exist in r188 examples; tiled shadows are shown in `webgpu_shadowmap_array.html`; tiled/clustered lights in `webgpu_lights_clustered.html` and `webgpu_lights_clustered_city.html` (new in r187).
+- Local docs do not state the unit of `DirectionalLight` intensity (lux); it is inferred from `webgl_lights_physical.html` and upstream conventions. `RectAreaLight` intensity is documented as nits (cd/m²) since r188.
 - No manual page on PMREM or IBL beyond API pages; `LightProbeGrid` baking options documented partially (`start`, `count`, `pass`).
-- `vxgi` folder under `examples/jsm/lighting` has no API page.
-
 ---
 
 ## 18. See also
 
-API pages (`references/api/`): `Light.md`, `AmbientLight.md`, `HemisphereLight.md`, `DirectionalLight.md`, `PointLight.md`, `SpotLight.md`, `RectAreaLight.md`, `LightProbe.md`, `LightProbeGenerator.md`, `LightProbeGrid.md`, `LightProbeGridWebGL.md`, `IESSpotLight.md`, `ProjectorLight.md`, `SunLight.md`, `LightShadow.md`, `DirectionalLightShadow.md`, `SpotLightShadow.md`, `PointLightShadow.md`, `SunLightShadow.md`, `DirectionalLightHelper.md`, `SpotLightHelper.md`, `PointLightHelper.md`, `HemisphereLightHelper.md`, `RectAreaLightHelper.md`, `CameraHelper.md`, `LightProbeHelper.md`, `LightProbeGridHelperWebGL.md`, `RectAreaLightUniformsLib.md`, `RectAreaLightTexturesLib.md`, `RectAreaLightNode.md`, `CSM.md`, `CSMHelper.md`, `CSMShadowNode.md`, `TileShadowNode.md`, `TileShadowNodeHelper.md`, `PMREMGenerator.md`, `RoomEnvironment.md`, `DebugEnvironment.md`, `ColorEnvironment.md`, `ImportanceSampledEnvironment.md`, `GroundedSkybox.md`, `CubeCamera.md`, `WebGLCubeRenderTarget.md`, `ProgressiveLightMap.md`, `ShadowMesh.md`, `ClusteredLighting.md`, `DynamicLighting.md`, `SphericalHarmonics3.md`, `Scene.md`, `WebGLRenderer.md`, `Renderer.md`, `Material.md`, `MeshStandardMaterial.md`.
+API pages (`references/api/`): `Light.md`, `AmbientLight.md`, `HemisphereLight.md`, `DirectionalLight.md`, `PointLight.md`, `SpotLight.md`, `RectAreaLight.md`, `LightProbe.md`, `LightProbeGenerator.md`, `LightProbeGrid.md`, `LightProbeGridWebGL.md`, `IESSpotLight.md`, `ProjectorLight.md`, `SunLight.md`, `LightShadow.md`, `DirectionalLightShadow.md`, `SpotLightShadow.md`, `PointLightShadow.md`, `SunLightShadow.md`, `DirectionalLightHelper.md`, `SpotLightHelper.md`, `PointLightHelper.md`, `HemisphereLightHelper.md`, `RectAreaLightHelper.md`, `CameraHelper.md`, `LightProbeHelper.md`, `LightProbeGridHelperWebGL.md`, `RectAreaLightUniformsLib.md`, `RectAreaLightTexturesLib.md`, `RectAreaLightNode.md`, `CSM.md`, `CSMHelper.md`, `CSMShadowNode.md`, `TileShadowNode.md`, `TileShadowNodeHelper.md`, `PMREMGenerator.md`, `RoomEnvironment.md`, `DebugEnvironment.md`, `ColorEnvironment.md`, `GroundedSkybox.md`, `CubeCamera.md`, `WebGLCubeRenderTarget.md`, `LightMapper.md`, `RayTracedRadiosity.md`, `LightProbeGridVoxelBaker.md`, `ShadowMesh.md`, `ClusteredLighting.md`, `DynamicLighting.md`, `SphericalHarmonics3.md`, `Scene.md`, `WebGLRenderer.md`, `Renderer.md`, `Material.md`, `MeshStandardMaterial.md`.
 
-Examples: `webgl_lights_physical`, `webgl_lights_rectarealight`, `webgl_lights_spotlight(s)`, `webgl_lights_hemisphere`, `webgl_lights_sunlight`, `webgl_shadowmap`, `webgl_shadowmap_csm`, `webgl_shadowmap_vsm`, `webgl_shadowmap_pcss`, `webgl_shadowmap_pointlight`, `webgl_shadowmap_performance`, `webgl_shadowmap_progressive`, `webgl_shadowmesh`, `webgl_lightprobe*`, `webgpu_lights_clustered`, `webgpu_lights_dynamic`, `webgpu_lights_projector`, `webgpu_lights_ies_spotlight`, `webgpu_lights_rectarealight`, `webgpu_lights_sunlight`, `webgpu_shadowmap`, `webgpu_shadowmap_csm`, `webgpu_shadowmap_array`, `webgpu_shadowmap_vsm`, `webgpu_shadowmap_opacity`, `webgpu_lightprobes`.
+Examples: `webgl_lights_physical`, `webgl_lights_rectarealight`, `webgl_lights_spotlight(s)`, `webgl_lights_hemisphere`, `webgl_lights_sunlight`, `webgl_shadowmap`, `webgl_shadowmap_csm`, `webgl_shadowmap_vsm`, `webgl_shadowmap_pointlight`, `webgl_shadowmap_performance`, `webgl_shadowmesh`, `webgl_lightprobes`, `webgpu_lights_clustered`, `webgpu_lights_dynamic`, `webgpu_lights_projector`, `webgpu_lights_ies_spotlight`, `webgpu_lights_rectarealight`, `webgpu_lights_sunlight`, `webgpu_shadowmap`, `webgpu_shadowmap_csm`, `webgpu_shadowmap_array`, `webgpu_shadowmap_vsm`, `webgpu_shadowmap_opacity`, `webgpu_lightprobes`, `webgpu_baking_shadowmap`, `webgpu_baking_lightmap`, `webgpu_baking_lightprobes`.
 
-Official: https://threejs.org/manual/#lights, https://threejs.org/manual/#shadows, https://threejs.org/manual/#color-management, https://threejs.org/manual/#backgrounds, https://threejs.org/docs/#Light, https://threejs.org/docs/#LightShadow, https://threejs.org/docs/#DirectionalLight, https://threejs.org/docs/#PointLight, https://threejs.org/docs/#SpotLight, https://threejs.org/docs/#RectAreaLight, https://threejs.org/docs/#LightProbe, https://threejs.org/docs/#PMREMGenerator, https://threejs.org/docs/#RoomEnvironment, https://threejs.org/docs/#CSM, https://threejs.org/docs/#CSMShadowNode, https://threejs.org/docs/#TileShadowNode, https://threejs.org/docs/#SunLight.
+Official: https://threejs.org/manual/#lights, https://threejs.org/manual/#shadows, https://threejs.org/manual/#color-management, https://threejs.org/manual/#backgrounds, https://threejs.org/docs/#Light, https://threejs.org/docs/#LightShadow, https://threejs.org/docs/#DirectionalLight, https://threejs.org/docs/#PointLight, https://threejs.org/docs/#SpotLight, https://threejs.org/docs/#RectAreaLight, https://threejs.org/docs/#LightProbeGrid, https://threejs.org/docs/#PMREMGenerator, https://threejs.org/docs/#RoomEnvironment, https://threejs.org/docs/#CSM, https://threejs.org/docs/#CSMShadowNode, https://threejs.org/docs/#TileShadowNode, https://threejs.org/docs/#SunLight.

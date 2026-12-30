@@ -32,11 +32,11 @@ The default interpolation type of this keyframe track.
 
 Default is `InterpolateDiscrete`.   **Overrides:** KeyframeTrack#DefaultInterpolation
 
-### .ValueBufferType : TypedArray  | Array
+### .ValueBufferType : TypedArray.constructor  | Array.constructor
 
 The value buffer type of this keyframe track.
 
-Default is `Array.constructor`.   **Overrides:** KeyframeTrack#ValueBufferType
+Default is `Array`.   **Overrides:** KeyframeTrack#ValueBufferType
 
 ### .ValueTypeName : string
 

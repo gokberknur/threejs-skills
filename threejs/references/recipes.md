@@ -2,7 +2,7 @@
 
 When to read this: you need a working minimal setup, a quick diagnosis for a blank/black/wrong render, or a self-contained pattern for backgrounds, transparency, multi-view rendering, billboards, canvas textures, text, lines, HTML labels, Shadertoy ports, basic post-processing, disposal, debugging, screenshots, game-loop structure, or the "what needs `needsUpdate`" matrix. Lighting/shadows/environment lives in `lighting-shadows.md`; deep post-processing, picking, rendering-on-demand and OffscreenCanvas have their own references (short cross-refs below).
 
-Version: three r187 (npm `three@0.187.0`).
+Version: three r188 (npm `three@0.188.0`).
 
 ## Contents
 1. Scene setup starter (Vite, import map CDN, WebGPURenderer)
@@ -66,13 +66,13 @@ renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, came
 ```html
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
 } }
 </script>
 <script type="module" src="main.js"></script>
 ```
-Alternative CDN host: `https://unpkg.com/three@0.187.0/build/three.module.js` and `https://unpkg.com/three@0.187.0/examples/jsm/`. Use one version and one CDN for everything (mixing duplicates the library and breaks `instanceof`). For WebGPU/TSL import from `three/webgpu` and `three/tsl` (package exports map to `build/three.webgpu.js` and `build/three.tsl.js`); with an import map add `"three/webgpu": ".../build/three.webgpu.js"` and `"three/tsl": ".../build/three.tsl.js"`. Do not mix `three` and `three/webgpu` classes in one app: import everything from `three/webgpu` (it re-exports core).
+Alternative CDN host: `https://unpkg.com/three@0.188.0/build/three.module.js` and `https://unpkg.com/three@0.188.0/examples/jsm/`. Use one version and one CDN for everything (mixing duplicates the library and breaks `instanceof`). For WebGPU/TSL import from `three/webgpu` and `three/tsl` (package exports map to `build/three.webgpu.js` and `build/three.tsl.js`); with an import map add `"three/webgpu": ".../build/three.webgpu.js"` and `"three/tsl": ".../build/three.tsl.js"`. Do not mix `three` and `three/webgpu` classes in one app: import everything from `three/webgpu` (it re-exports core).
 
 ### WebGPURenderer (async init)
 ```js
@@ -86,8 +86,8 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera)); // setAnimation
 ### Resize helper (HiDPI-correct, avoids blur)
 ```js
 function resize(renderer, camera) {
-  const c = renderer.domElement, w = c.clientWidth, h = c.clientHeight;   // CSS pixels
-  if (c.width !== w * renderer.getPixelRatio() || c.height !== h * renderer.getPixelRatio()) {
+  const c = renderer.domElement, w = c.clientWidth, h = c.clientHeight, pr = renderer.getPixelRatio();   // w, h in CSS pixels
+  if (c.width !== Math.floor(w * pr) || c.height !== Math.floor(h * pr)) {   // setSize floors the buffer size the same way
     renderer.setSize(w, h, false);        // false = do not touch canvas CSS size (let CSS drive it)
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -105,9 +105,9 @@ Set CSS `canvas{width:100%;height:100%;display:block}`; call from the loop. `set
 | Black screen with WebGPURenderer | `render()` before `await renderer.init()` (throws) ; or imported WebGL classes from `three` in a TSL/node setup (use `three/webgpu`); WebGPU unavailable and `forceWebGL` ignored by browser flags. |
 | Texture not showing | Image not loaded yet (use loader callback or `await loadAsync`); wrong path (404 in network tab); no UVs on custom geometry; `colorSpace` not set (looks washed out, not missing); material `side` culls plane; needs lights (non-Basic material); `texture.needsUpdate = true` missing for Canvas/Data/Video textures changed at runtime; non-power-of-two with `repeat` needs `wrapS/T = RepeatWrapping`. |
 | Texture looks washed-out / too dark | Color textures (`map`, `emissiveMap`, `matcap`) need `texture.colorSpace = THREE.SRGBColorSpace`; data textures (normal, roughness, metalness, AO, bump, displacement) stay `NoColorSpace`. |
-| Shadow not appearing | `renderer.shadowMap.enabled = true`; `light.castShadow = true`; `mesh.castShadow` on casters and `mesh.receiveShadow` on receivers; shadow camera frustum doesn't cover the casters (see `lighting-shadows.md`); `MeshBasicMaterial` ignores lights/shadows; light type unsupported (AmbientLight/HemisphereLight/LightProbe/RectAreaLight cast no shadows). |
+| Shadow not appearing | `renderer.shadowMap.enabled = true`; `light.castShadow = true`; `mesh.castShadow` on casters and `mesh.receiveShadow` on receivers; shadow camera frustum doesn't cover the casters (see `lighting-shadows.md`); `MeshBasicMaterial` ignores lights/shadows; light type unsupported (AmbientLight/HemisphereLight/RectAreaLight cast no shadows). |
 | GLTF too dark | No lights and no `scene.environment`: PBR needs light. Add an environment (`RoomEnvironment` via PMREM, or HDR) and/or lights; check `renderer.toneMapping`/`toneMappingExposure`. |
-| GLTF too bright / blown out | Legacy-style light intensities (physical units since r155: `useLegacyLights` removed); environment plus several lights double-lit; remove duplicates; `scene.environmentIntensity`; set `toneMapping = THREE.ACESFilmicToneMapping`, lower `toneMappingExposure`. |
+| GLTF too bright / blown out | Legacy-style light intensities (physical units since r155: `useLegacyLights` removed); environment plus several lights double-lit; remove duplicates; since r188 an `AmbientLight`/`HemisphereLight` fill also adds specular reflections on Standard/Physical materials, so lower its `intensity` when an environment map is set; `scene.environmentIntensity`; set `toneMapping = THREE.ACESFilmicToneMapping`, lower `toneMappingExposure`. |
 | Blurry canvas | Canvas drawing buffer size != display size or ignoring pixel ratio. Use the resize helper; `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))`. |
 | Stretched image after resize | Forgot `camera.aspect = w/h; camera.updateProjectionMatrix()`. |
 | Z-fighting / flicker | Raise `near` (0.1 not 0.0001), reduce `far`; use `logarithmicDepthBuffer: true` in WebGLRenderer ctor for huge ranges (cost: no early-z); offset coplanar surfaces with `material.polygonOffset`. |
@@ -222,9 +222,9 @@ function render(time) {
     const off = bottom < 0 || top > renderer.domElement.clientHeight ||
                 right < 0 || left > renderer.domElement.clientWidth;
     if (off) continue;                          // skip rendering invisible views
-    const yUp = renderer.domElement.clientHeight - bottom;   // GL origin is bottom-left
-    renderer.setScissor(left, yUp, width, height);
-    renderer.setViewport(left, yUp, width, height);
+    const y = renderer.isWebGLRenderer ? renderer.domElement.clientHeight - bottom : top;   // WebGLRenderer: y from the bottom edge; WebGPURenderer: from the top
+    renderer.setScissor(left, y, width, height);
+    renderer.setViewport(left, y, width, height);
     fn(time * 0.001, rect);                     // inside: camera.aspect = w/h; updateProjectionMatrix(); renderer.render(scene, camera)
   }
   requestAnimationFrame(render);
@@ -237,10 +237,10 @@ Gotchas:
 - Scissor/viewport are in CSS pixels (renderer multiplies by pixel ratio).
 - Set each scene's `background` (opaque) or clear color per view; with scissor test the scene background only fills the scissor area.
 - Share geometries/materials/textures freely across scenes (one context).
-- Not in r187: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate` and `shadowMap.autoUpdate` are the real auto-update flags.
+- Not in r188: `Scene.autoUpdate` does not exist (grep of `src/` finds none). `Object3D.matrixWorldAutoUpdate`/`matrixAutoUpdate`, `light.shadow.autoUpdate` and (WebGLRenderer only) `renderer.shadowMap.autoUpdate` are the real auto-update flags.
 
 ### Solution B (WebGPURenderer): `CanvasTarget`
-One renderer drawing to several canvases: `const target = new THREE.CanvasTarget(canvas); renderer.setCanvasTarget(target); renderer.render(scene, camera);` (see `examples/webgpu_multiple_canvas.html`, `api/CanvasTarget.md`, `api/Renderer.md` `setCanvasTarget`/`getCanvasTarget`). Call `target.dispose()` when done.
+One renderer drawing to several canvases: `const target = new THREE.CanvasTarget(canvas); renderer.setCanvasTarget(target); renderer.render(scene, camera);` (WebGPU backend only: with the WebGL2 fallback the frame lands on the renderer's own canvas and the target canvas stays empty; see `examples/webgpu_multiple_canvas.html`, `api/CanvasTarget.md`, `api/Renderer.md` `setCanvasTarget`/`getCanvasTarget`). Call `target.dispose()` when done.
 
 ---
 
@@ -342,10 +342,10 @@ Parameter is `depth` (extrusion thickness; older docs say `height`). Heavy geome
 const material = new THREE.LineBasicMaterial({ color: 0x0000ff });       // or LineDashedMaterial
 const points = [new THREE.Vector3(-10, 0, 0), new THREE.Vector3(0, 10, 0), new THREE.Vector3(10, 0, 0)];
 const geometry = new THREE.BufferGeometry().setFromPoints(points);
-const line = new THREE.Line(geometry, material);     // open strip; LineLoop closes; LineSegments = pairs
+const line = new THREE.Line(geometry, material);     // open strip; LineLoop closes (WebGLRenderer only); LineSegments = pairs
 scene.add(line);
 ```
-- Not closed by default (`LineLoop` closes it). `LineSegments` draws pairs.
+- Not closed by default (`LineLoop` closes it; WebGLRenderer only: WebGPURenderer logs `Objects of type THREE.LineLoop are not supported`, so repeat the first point at the end of a `Line`). `LineSegments` draws pairs.
 - `linewidth` is ignored on most platforms (always 1 px). For thick lines use `Line2`/`LineMaterial`/`LineGeometry` from `three/addons/lines/` (WebGPU: `three/addons/lines/webgpu/Line2.js` with `Line2NodeMaterial`); `LineMaterial` needs `material.resolution.set(w, h)` updated on resize.
 - `LineDashedMaterial` needs `line.computeLineDistances()` after building geometry.
 - Growing line: pre-allocate (section 18) and use `setDrawRange`.
@@ -360,12 +360,12 @@ const v = new THREE.Vector3();
 function place(obj, elem) {
   obj.updateWorldMatrix(true, false);
   obj.getWorldPosition(v);
-  v.project(camera);                                         // NDC: x,y in [-1,1], z in [-1,1] (near..far)
+  v.project(camera);                                         // NDC: x,y in [-1,1]; z near..far is [-1,1], or [0,1] on the WebGPU backend
   const x = (v.x *  0.5 + 0.5) * canvas.clientWidth;
   const y = (v.y * -0.5 + 0.5) * canvas.clientHeight;
   elem.style.transform = `translate(-50%, -50%) translate(${x}px,${y}px)`;
   elem.style.zIndex = ((-v.z * 0.5 + 0.5) * 100000) | 0;     // nearer = on top
-  elem.style.display = Math.abs(v.z) > 1 ? 'none' : '';      // origin outside near/far (also hides behind camera)
+  elem.style.display = v.z > 1 || v.z < (camera.coordinateSystem === THREE.WebGPUCoordinateSystem ? 0 : -1) ? 'none' : '';   // origin outside near/far (also hides behind camera)
 }
 ```
 Markup: container `position:relative; overflow:hidden` holding the canvas and a `#labels{position:absolute;left:0;top:0;z-index:0}` div (z-index 0 creates a stacking context so label z-indices do not leak into the page); label `div{position:absolute;white-space:nowrap;user-select:none;pointer-events:none}`.
@@ -450,7 +450,8 @@ composer.addPass(new OutputPass());                                   // tone ma
 - Composer ping-pongs two render targets; each `Pass` has `enabled`, `needsSwap`, `clear`, `renderToScreen` (last enabled pass renders to screen automatically).
 - Working buffers are linear half-float; `OutputPass` is what applies `renderer.toneMapping`/`outputColorSpace`. Without it, output looks dark/flat. The renderer's own tone mapping is skipped when rendering to a render target.
 - `composer.dispose()` frees render targets; also dispose passes that have `dispose()`.
-- Tune effects through their `uniforms`/properties (e.g. `bloomPass.strength`, `filmPass.uniforms.intensity.value`). Available passes in r187 examples: AfterimagePass, BloomPass, BokehPass, DotScreenPass, FilmPass, FXAAPass, GlitchPass, GTAOPass, HalftonePass, LUTPass, OutlinePass, OutputPass, RenderPixelatedPass, RenderTransitionPass, SAOPass, SMAAPass, SSAARenderPass, SSAOPass, SSRPass, TAARenderPass, UnrealBloomPass, ShaderPass, TexturePass, SavePass, MaskPass, ClearPass, CubeTexturePass.
+- Tune effects through their `uniforms`/properties (e.g. `bloomPass.strength`, `filmPass.uniforms.intensity.value`). Available passes in r188 examples: AfterimagePass, BloomPass, BokehPass, DotScreenPass, FilmPass, FXAAPass, GlitchPass, HalftonePass, LUTPass, OutlinePass, OutputPass, RenderPixelatedPass, RenderTransitionPass, SMAAPass, SSAARenderPass, UnrealBloomPass, ShaderPass, TexturePass, MaskPass, ClearPass, CubeTexturePass.
+- Removed in r188 (importing them fails): `GTAOPass`, `SAOPass`, `SSAOPass` and `SSRPass`. The addons have no WebGL replacement: ambient occlusion and screen-space reflections now need WebGPURenderer with `GTAONode`/`SSAONode`/`SSRNode` (`three/addons/tsl/display/`). Also removed: `TAARenderPass` (use `SSAARenderPass`), `SavePass`, and `GammaCorrectionShader` (use `OutputPass`).
 - Antialiasing: MSAA from `antialias: true` does not apply to the composer's targets; add `FXAAPass`/`SMAAPass` or give the composer a multisampled target (`new WebGLRenderTarget(w, h, { samples: 4 })`).
 - **WebGPU:** `EffectComposer` does not apply. Use `THREE.RenderPipeline` (renamed from `PostProcessing` in r183) with TSL: `const rp = new THREE.RenderPipeline(renderer); const scenePass = pass(scene, camera); rp.outputNode = scenePass.getTextureNode('output').add(bloom(...))`; render with `rp.render()`. See `examples/webgpu_postprocessing_bloom.html` and the dedicated post-processing reference.
 
@@ -570,7 +571,7 @@ class Component { constructor(gameObject) { this.gameObject = gameObject; } upda
 - **Input manager:** components read abstract `inputManager.keys.left.down` rather than raw events; map keyboard + touch buttons to the same state.
 - **Delta time clamp:** `globals.deltaTime = Math.min(now - then, 1 / 20)` so a tab switch/hitch doesn't teleport entities or explode physics (`position += velocity * dt`). Prefer `THREE.Timer`: `timer.update(); const dt = Math.min(timer.getDelta(), 0.05);` (call `timer.connect(document)` to pause on hidden tabs). `Clock` is deprecated.
 - Animation: `mixer.update(dt)` each frame; `AnimationMixer` clips for state transitions (finite-state machine for NPC behavior).
-- Loading: `LoadingManager` `onProgress` for a progress bar; `SkeletonUtils.clone` (`three/addons/utils/SkeletonUtils.js`) to instance skinned models.
+- Loading: `LoadingManager` `onProgress` for a progress bar (WebGPURenderer: the r188 addon `LoadingScreen`, `three/addons/misc/LoadingScreen.js`, is a ready-made startup overlay, see `loaders-assets.md`); `SkeletonUtils.clone` (`three/addons/utils/SkeletonUtils.js`) to instance skinned models.
 - Camera follow, offscreen indicators: `Frustum.containsPoint` and `project()` for HUD.
 
 ---
@@ -593,7 +594,7 @@ class Component { constructor(gameObject) { this.gameObject = gameObject; } upda
 | Camera | `fov`, `aspect`, `near`, `far`, `zoom`, ortho bounds | `camera.updateProjectionMatrix()` |
 | InstancedMesh | `setMatrixAt` / `setColorAt` | `instancedMesh.instanceMatrix.needsUpdate = true` / `instanceColor.needsUpdate = true`; `computeBoundingBox()/computeBoundingSphere()` for culling & raycast |
 | SkinnedMesh | animated bones | `computeBoundingBox()/computeBoundingSphere()` account for skeleton |
-| Lights / shadow | light property values | automatic; shadow map re-renders each frame unless `renderer.shadowMap.autoUpdate = false` then `renderer.shadowMap.needsUpdate = true`; changing `castShadow` or shadow type needs `material.needsUpdate` |
+| Lights / shadow | light property values | automatic; shadow map re-renders each frame unless `light.shadow.autoUpdate = false` then `light.shadow.needsUpdate = true` (WebGLRenderer also has `renderer.shadowMap.autoUpdate`/`needsUpdate` for all lights; WebGPURenderer ignores those); changing `castShadow` or shadow type needs `material.needsUpdate` |
 | Renderer size | window resize | `renderer.setSize`, then camera update |
 | Lights added/removed | count change | triggers shader rebuild (WebGL): avoid per-frame; use intensity 0 instead |
 

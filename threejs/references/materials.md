@@ -1,4 +1,4 @@
-# Materials and Textures (three.js r187)
+# Materials and Textures (three.js r188)
 
 When to read this: choosing a material, setting up PBR maps, fixing transparency/sorting problems, color-space (too dark / washed out) issues, writing ShaderMaterial or patching built-in shaders, or configuring Texture objects (transforms, UV channels, data/video/canvas/compressed/3D textures). For loading files into textures see `loaders-assets.md`. For TSL/node authoring depth see the `threejs-tsl-webgpu` skill.
 
@@ -25,7 +25,7 @@ Cost order (cheapest first): Basic < Lambert < Phong < Standard < Physical. Use 
 | Material | Lit | Model | Key props | Use for |
 |---|---|---|---|---|
 | `MeshBasicMaterial` | no | flat color/map | `color map alphaMap aoMap lightMap envMap combine reflectivity` | UI, unlit, baked textures, debug, backgrounds |
-| `MeshLambertMaterial` | yes | diffuse only, no specular (per-fragment in r187) | `color emissive map normalMap bumpMap envMap` | matte, mobile, many objects |
+| `MeshLambertMaterial` | yes | diffuse only, no specular (per-fragment in r188) | `color emissive map normalMap bumpMap envMap` | matte, mobile, many objects |
 | `MeshPhongMaterial` | yes | Blinn-Phong specular | `shininess(30) specular(0x111111) ...` | cheap shiny, legacy content |
 | `MeshToonMaterial` | yes | banded by `gradientMap` | `gradientMap` (Nearest filters!) | cel shading |
 | `MeshStandardMaterial` | yes | PBR metal/rough | `roughness(1) metalness(0) maps...` | default choice for realistic |
@@ -42,7 +42,7 @@ Cost order (cheapest first): Basic < Lambert < Phong < Standard < Physical. Use 
 | `*NodeMaterial` | per class | TSL node graph | `colorNode positionNode ...` | WebGPURenderer-first; custom without GLSL |
 
 Notes:
-- Manual says Lambert is per-vertex; the r187 API page says Lambert uses per-fragment shading. Trust the API page (doc gap in the manual).
+- Manual says Lambert is per-vertex; the r188 API page says Lambert uses per-fragment shading. Trust the API page (doc gap in the manual).
 - Phong/Basic `reflectivity` + `combine` (`MultiplyOperation | MixOperation | AddOperation`) control envMap blending; Standard uses `envMapIntensity` instead.
 - Material properties can be set in the constructor (`new MeshStandardMaterial({ color: 0xff0000 })`), via `setValues({...})`, or directly. `color` accepts hex, CSS string, `Color`.
 - `material.color.set('#ff8800')` / `setHex` / `setStyle` treat input as sRGB and convert to linear (ColorManagement enabled by default). `color.r/g/b` and `setRGB(r,g,b)` are raw linear working-space values.
@@ -107,7 +107,7 @@ const masked = new THREE.MeshStandardMaterial({
 // give mask a lower renderOrder than masked
 ```
 
-WebGLRenderer ctor option `stencil` defaults to false in r187 source: pass `stencil: true` to get a stencil buffer.
+WebGLRenderer ctor option `stencil` defaults to false in r188 source: pass `stencil: true` to get a stencil buffer.
 
 ---
 
@@ -167,8 +167,8 @@ const glow = new THREE.MeshBasicMaterial({
 | `normalMapType` | `TangentSpaceNormalMap` | or `ObjectSpaceNormalMap` | |
 | `bumpMap` + `bumpScale` | null | grayscale height; ignored if normalMap set | NoColorSpace |
 | `displacementMap` + `displacementScale`, `displacementBias` | null | moves vertices (needs dense geometry); casts shadows | NoColorSpace |
-| `aoMap` + `aoMapIntensity` | null | **R** channel; needs second UV set (`uv1`) unless you set `aoMap.channel = 0` | NoColorSpace |
-| `lightMap` + `lightMapIntensity` | null | baked illuminance, second UV set | usually `LinearSRGBColorSpace` (EXR/HDR) |
+| `aoMap` + `aoMapIntensity` | null | **R** channel (0 = fully occluded, 1 = none); reads `uv` by default, set `aoMap.channel = 1` to read a second UV set (`uv1`). `aoMapIntensity` range is [0,1]: values above 1 give artifacts in strongly occluded areas. Since r188 Standard/Physical use multi-bounce AO, which weakens occlusion on bright and metallic surfaces: to get the old strength back, re-bake or darken the map | NoColorSpace |
+| `lightMap` + `lightMapIntensity` | null | baked illuminance; reads `uv` by default, set `lightMap.channel = 1` for `uv1` | usually `LinearSRGBColorSpace` (EXR/HDR) |
 | `emissive` (black) + `emissiveIntensity` (1) + `emissiveMap` | | emissive RGB; set `emissive` to white to see the map | `SRGBColorSpace` |
 | `alphaMap` | null | **G** channel; needs `transparent` or `alphaTest` | NoColorSpace |
 | `envMap` + `envMapIntensity` (1) + `envMapRotation` (Euler) | null | overrides `scene.environment` | float env: `LinearSRGBColorSpace` + PMREM |
@@ -176,7 +176,7 @@ const glow = new THREE.MeshBasicMaterial({
 
 Per-channel packing: glTF ORM texture = AO in R, roughness in G, metalness in B, so assign the same texture to `aoMap`, `roughnessMap`, `metalnessMap`.
 
-Environment: `scene.environment = envTex` supplies IBL to all Standard/Physical materials lacking `envMap`. `material.envMap` wins. `envMapIntensity` applies only to material envMap on r187-style materials; for `scene.environment` use `scene.environmentIntensity` and `scene.environmentRotation`.
+Environment: `scene.environment = envTex` supplies IBL to all Standard/Physical materials lacking `envMap`. `material.envMap` wins. `envMapIntensity` applies only to the material's own `envMap` in r188; for `scene.environment` use `scene.environmentIntensity` and `scene.environmentRotation`.
 
 ```js
 const mat = new THREE.MeshStandardMaterial({
@@ -186,12 +186,12 @@ const mat = new THREE.MeshStandardMaterial({
   roughness: 1, metalness: 1,  // multiplied with maps; keep 1 when using maps
   normalScale: new THREE.Vector2(1, 1),
 });
-// aoMap/lightMap read uv1: geometry.setAttribute('uv1', geometry.attributes.uv) or set aoMap.channel = 0
+// aoMap/lightMap read 'uv' unless you set their .channel (channel 1 reads the 'uv1' attribute)
 ```
 
 Gotchas:
 - With maps, leave `roughness`/`metalness` at 1 (they multiply). Setting `metalness: 0` with a metalnessMap kills the map.
-- No lights or environment -> Standard renders black. Add `scene.environment` or lights.
+- No lights or environment -> Standard renders black. Add `scene.environment` or lights. Since r188 an `AmbientLight`/`HemisphereLight` also adds specular reflections to Standard/Physical: metals lit only by one are no longer black, and a fill light next to an environment map now reflects too (lower its `intensity`).
 - `normalScale.y` negative flips green channel (DirectX vs OpenGL normal maps).
 - Double-sided with normal maps is handled; mirrored UVs need correct tangents (computed in shader from derivatives).
 - `displacementMap` on low-poly meshes does nothing visible; subdivide geometry.
@@ -326,7 +326,7 @@ aoMap.channel = 1;             // sample from geometry 'uv1'
 geometry.setAttribute('uv1', geometry.attributes.uv.clone());
 ```
 
-Gotcha: shared texture with different repeat per material -> `tex.clone()` (sets `needsUpdate` for you in r187; `source` is shared so GPU upload is not duplicated), or give each its own.
+Gotcha: shared texture with different repeat per material -> `tex.clone()` (sets `needsUpdate` for you in r188; `source` is shared so GPU upload is not duplicated), or give each its own.
 
 Animate scrolling: `tex.offset.x += dt * speed;` with `RepeatWrapping`.
 
@@ -470,8 +470,8 @@ m.positionNode = positionLocal.add(vec3(0, sin(time).mul(0.1), 0));
 | `Line2` `LineMaterial` (addons) | `Line2NodeMaterial` |
 | `ShadowMaterial` | `ShadowNodeMaterial` |
 | `ShaderMaterial` | none; use `NodeMaterial` with `fragmentNode`/`vertexNode`/`outputNode` |
-| (none) | `VolumeNodeMaterial` (raymarched volumes: `steps`, `scatteringNode`, `offsetNode`) |
-| (none, addon) | `WoodNodeMaterial` (`three/addons/materials/WoodNodeMaterial.js`; `fromPreset('walnut','gloss')`; genera teak, walnut, white_oak, pine, poplar, maple, red_oak, cherry, cedar, mahogany; finishes raw, matte, semigloss, gloss). In r187 source it extends `MeshPhysicalMaterial` and uses TSL internally (API page lists only an empty constructor). |
+| (none) | `VolumeNodeMaterial` (raymarched volumes: `steps`, `scatteringNode`, `offsetNode`; r188 adds `scatteringEmissiveNode`, `scatteringAnisotropyNode`) |
+| (none, addon) | `WoodNodeMaterial` (`three/addons/materials/WoodNodeMaterial.js`; `fromPreset('walnut','gloss')`; genera teak, walnut, white_oak, pine, poplar, maple, red_oak, cherry, cedar, mahogany; finishes raw, matte, semigloss, gloss). In r188 source it extends `MeshPhysicalMaterial` and uses TSL internally (API page lists only an empty constructor). WebGPU backend only: its noise function is a `wgslFn`, so on the WebGL 2 fallback it logs a TSL error and renders black. |
 
 ### Node slots (verified on `NodeMaterial.md`)
 
@@ -485,13 +485,13 @@ m.positionNode = positionLocal.add(vec3(0, sin(time).mul(0.1), 0));
 | `positionNode` | vec3 | local vertex position (displacement, instancing, skinning order) |
 | `emissiveNode` (Standard+) | vec3 | emissive |
 | `roughnessNode`, `metalnessNode` (Standard+) | float | roughness/metalness |
-| `aoNode`, `envNode`, `lightsNode`, `backdropNode`, `backdropAlphaNode` | | AO, environment, light set, refraction backdrop |
+| `aoNode`, `lightMapNode` (r188, vec3), `envNode`, `lightsNode`, `backdropNode`, `backdropAlphaNode` | | AO, light map override, environment, light set, refraction backdrop |
 | `depthNode` | float | fragment depth |
 | `castShadowNode`, `castShadowPositionNode`, `receivedShadowNode`, `receivedShadowPositionNode`, `maskShadowNode` | | shadow customization |
 | `mrtNode`, `contextNode` | | multi render target outputs, node context |
 | `vertexNode` (vec4) / `fragmentNode` (vec4) / `outputNode` (vec4) | | take over whole stage; `outputNode` is final color before tone map/colorspace |
 | `geometryNode` | function | geometry stage |
-| Physical: `clearcoatNode, clearcoatRoughnessNode, clearcoatNormalNode, sheenNode, sheenRoughnessNode, transmissionNode, thicknessNode, attenuationColorNode, attenuationDistanceNode, iorNode, iridescenceNode, iridescenceIORNode, iridescenceThicknessNode, anisotropyNode, dispersionNode, specularColorNode, specularIntensityNode, retroreflectivityNode` | | and flags `useClearcoat, useSheen, useTransmission, useIridescence, useAnisotropy, useDispersion, useRetroreflection` (set automatically from values) |
+| Physical: `clearcoatNode, clearcoatRoughnessNode, clearcoatNormalNode, sheenNode, sheenRoughnessNode, transmissionNode, thicknessNode, attenuationColorNode, attenuationDistanceNode, iorNode, iridescenceNode, iridescenceIORNode, iridescenceThicknessNode, anisotropyNode, dispersionNode, specularColorNode, specularIntensityNode, retroreflectivityNode` | | and flags `useClearcoat, useSheen, useTransmission, useIridescence, useAnisotropy, useDispersion, useRetroreflection` (read-only, derived from the values and nodes) |
 | SSS: `thicknessColorNode, thicknessDistortionNode, thicknessAmbientNode, thicknessAttenuationNode, thicknessPowerNode, thicknessScaleNode` | | `MeshSSSNodeMaterial` |
 | Sprite/Points: `positionNode (vec2)`, `rotationNode`, `scaleNode`, `sizeNode`, `sizeAttenuation` | | |
 

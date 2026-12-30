@@ -1,10 +1,12 @@
 MarchingCubes - Three.js Docs
 
+EventDispatcher → Object3D → Mesh →
+
 # MarchingCubes
 
 A marching cubes implementation.
 
-Port of: http://webglsamples.org/blob/blob.html (http://webglsamples.org/blob/blob.html)
+Based on: http://webglsamples.org/blob/blob.html (http://webglsamples.org/blob/blob.html)
 
 ## Import
 
@@ -28,17 +30,17 @@ The effect's resolution.  |
 The cube's material.  |
  | **enableUvs**  |
 
-Whether texture coordinates should be animated or not.
+Whether texture coordinates should be generated or not.
 
 Default is `false`.  |
  | **enableColors**  |
 
-Whether colors should be animated or not.
+Whether vertex colors should be generated or not.
 
 Default is `false`.  |
  | **maxPolyCount**  |
 
-The maximum size of the geometry buffers.
+The maximum number of triangles in the geometry buffers.
 
 Default is `10000`.  |
 
@@ -46,13 +48,13 @@ Default is `10000`.  |
 
 ### .enableColors : boolean
 
-Whether colors should be animated or not.
+Whether vertex colors should be generated or not.
 
 Default is `false`.
 
 ### .enableUvs : boolean
 
-Whether texture coordinates should be animated or not.
+Whether texture coordinates should be generated or not.
 
 Default is `false`.
 
@@ -61,6 +63,12 @@ Default is `false`.
 This flag can be used for type testing.
 
 Default is `true`.
+
+### .isolation : number
+
+The isosurface threshold.
+
+Default is `80`.
 
 ## Methods
 
@@ -122,7 +130,7 @@ The subtract factor.  |
 
 ### .blur( intensity : number )
 
-Applies a blur with the given intensity.
+Applies a symmetric 3x3x3 box blur blended with the original field by the given intensity.
 
  | **intensity**  |
 
@@ -143,6 +151,14 @@ The y value.  |
  | **z**  |
 
 The z value.   | **Returns:** The value.
+
+### .init( resolution : number )
+
+Initializes or resizes the scalar field and working slices for the given resolution.
+
+ | **resolution**  |
+
+The voxel grid resolution along each axis.  |
 
 ### .reset()
 

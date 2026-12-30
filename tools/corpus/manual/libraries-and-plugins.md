@@ -6,7 +6,7 @@ Libraries and Plugins
 
 ### Physics
 - [link:https://github.com/lo-th/Oimo.js/ Oimo.js]
-- [link:https://enable3d.io/ enable3d]
+- [link:https://enable3d.github.io/ enable3d]
 - [link:https://github.com/kripken/ammo.js/ ammo.js]
 - [link:https://github.com/pmndrs/cannon-es cannon-es]
 - [link:https://rapier.rs/ rapier]

@@ -25,6 +25,7 @@ Useful Links
 -  [link:https://medium.com/soffritti.pierfrancesco/glossy-spheres-in-three-js-bfd2785d4857 Glossy spheres in three.js].
 -  [link:https://www.udacity.com/course/interactive-3d-graphics--cs291 Interactive 3D Graphics] - a free course on Udacity that teaches the fundamentals of 3D Graphics, and uses three.js as its coding tool.
 -  [Link:https://aerotwist.com/tutorials/ Aerotwist] tutorials by [link:https://github.com/paullewis/ Paul Lewis].
+-  [link:https://cloud.needle.tools/articles/antialiasing-and-postprocessing Antialiasing and Post-Processing] by Felix Herbst - Explains how antialiasing interacts with depth and normal passes, with a live demo.
 -  [link:https://discourse.threejs.org/t/three-js-bookshelf/2468 Three.js Bookshelf] - Looking for more resources about three.js or computer graphics in general? Check out the selection of literature recommended by the community.
 
 ## News and Updates
@@ -42,6 +43,9 @@ Useful Links
 -  [link:https://github.com/tbensky/physgl physgl.org] - JavaScript front-end with wrappers to three.js, to bring WebGL graphics to students learning physics and math.
 -  [link:https://whsjs.readme.io/ Whitestorm.js] – Modular three.js framework with AmmoNext physics plugin.
 -  [link:http://zz85.github.io/zz85-bookmarklets/threelabs.html Three.js Inspector]
+-  [link:https://needle.click/inspector Needle Inspector] - Chrome DevTools extension for inspecting and editing live three.js scenes.
+-  [link:https://mesh-baker.needle.tools/ Needle Mesh Baker] - Browser tool for simplifying meshes, baking textures, and exporting GLB files.
+-  [link:https://compare.needle.tools/ Compare Things] - Browser tool for comparing 3D model variants and checking image differences between renders.
 -  [link:http://idflood.github.io/ThreeNodes.js/ ThreeNodes.js].
 -  [link:https://marketplace.visualstudio.com/items?itemName=slevesque.shader vscode shader] - Syntax highlighter for shader language.
  [link:https://marketplace.visualstudio.com/items?itemName=bierner.comment-tagged-templates vscode comment-tagged-templates] - Syntax highlighting for tagged template strings using comments to shader language, like: glsl.js.
@@ -59,7 +63,5 @@ Useful Links
 -  [link:http://www.slideshare.net/yomotsu/webgl-and-threejs WebGL and Three.js] by [link:http://github.com/yomotsu Akihiro Oyamada] (slideshow).
 -  [link:https://www.youtube.com/watch?v=VdQnOaolrPA Trigger Rally] by [link:https://github.com/jareiko jareiko] (video).
 -  [link:http://blackjk3.github.io/threefab/ ThreeFab] - scene editor, maintained up until around three.js r50.
--  [link:http://bkcore.com/blog/3d/webgl-three-js-workflow-tips.html Max to Three.js workflow tips and tricks] by [link:https://github.com/BKcore BKcore]
 -  [link:http://12devsofxmas.co.uk/2012/01/webgl-and-three-js/ A whirlwind look at Three.js] by [link:http://github.com/nrocy Paul King]
--  [link:http://bkcore.com/blog/3d/webgl-three-js-animated-selective-glow.html Animated selective glow in Three.js] by [link:https://github.com/BKcore BKcore]
 -  [link:http://www.natural-science.or.jp/article/20120220155529.php Building A Physics Simulation Environment] - three.js tutorial in Japanese

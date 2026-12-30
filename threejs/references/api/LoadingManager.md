@@ -27,10 +27,10 @@ Constructs a new loading manager.
 Executes when all items have been loaded.  |
  | **onProgress**  |
 
-Executes when single items have been loaded.  |
+Executes when single items have been loaded. Receives `( url, itemsLoaded, itemsTotal )`.  |
  | **onError**  |
 
-Executes when an error occurs.  |
+Executes when an error occurs. Receives the `url` of the item that failed.  |
 
 ## Properties
 
@@ -40,7 +40,7 @@ Used for aborting ongoing requests in loaders using this manager.
 
 ### .onError : function  | undefined
 
-Executes when an error occurs.
+Executes when an error occurs. Receives the `url` of the item that failed.
 
 Default is `undefined`.
 
@@ -52,13 +52,13 @@ Default is `undefined`.
 
 ### .onProgress : function  | undefined
 
-Executes when single items have been loaded.
+Executes when single items have been loaded. Receives `( url, itemsLoaded, itemsTotal )`.
 
 Default is `undefined`.
 
 ### .onStart : function  | undefined
 
-Executes when an item starts loading.
+Executes when the first item of a new loading batch starts loading. Receives `( url, itemsLoaded, itemsTotal )`.
 
 Default is `undefined`.
 
@@ -66,9 +66,9 @@ Default is `undefined`.
 
 ### .abort() : LoadingManager
 
-Can be used to abort ongoing loading requests in loaders using this manager. The abort only works if the loaders implement Loader#abort and `AbortSignal.any()` is supported in the browser.   **Returns:** A reference to this loading manager.
+Can be used to abort ongoing loading requests in loaders using this manager. The abort only works for loaders that observe LoadingManager#abortController (e.g. FileLoader and ImageBitmapLoader) and if `AbortSignal.any()` is supported in the browser.   **Returns:** A reference to this loading manager.
 
-### .addHandler( regex : string, loader : Loader ) : LoadingManager
+### .addHandler( regex : RegExp, loader : Loader ) : LoadingManager
 
 Registers a loader with the given regular expression. Can be used to define what loader should be used in order to load specific files. A typical use case is to overwrite the default loader for textures.
 
@@ -117,13 +117,13 @@ This should be called by any loader using the manager when the loader starts loa
 
 The URL to load.  |
 
-### .removeHandler( regex : string ) : LoadingManager
+### .removeHandler( regex : RegExp ) : LoadingManager
 
 Removes the loader for the given regular expression.
 
  | **regex**  |
 
-A regular expression.   | **Returns:** A reference to this loading manager.
+The same regular expression instance that was passed to LoadingManager#addHandler.   | **Returns:** A reference to this loading manager.
 
 ### .resolveURL( url : string ) : string
 
@@ -143,7 +143,10 @@ const manager = new THREE.LoadingManager();
 // Initialize loading manager with URL callback.
 const objectURLs = [];
 manager.setURLModifier( ( url ) => {
-	url = URL.createObjectURL( blobs[ url ] );
+	// resources of the glTF asset are requested relative to it, e.g. './diffuse.png'
+	const blob = blobs[ url.replace( /^\.\//, '' ) ];
+	if ( blob === undefined ) return url;
+	url = URL.createObjectURL( blob );
 	objectURLs.push( url );
 	return url;
 } );

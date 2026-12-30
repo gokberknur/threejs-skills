@@ -35,12 +35,6 @@ This flag can be used for type testing.
 
 Default is `true`.
 
-### .shadow : LightShadow
-
-The light shadow which defines the properties light's shadow.
-
-Default is `null`.
-
 ### .shadowMap : RenderTarget
 
 A reference to the shadow map which is a render target.
@@ -144,21 +138,13 @@ Shadow coordinates which are used to sample from the shadow map.  |
 
 The light shadow.   |  | **Returns:** The result node of the shadow filtering.
 
-### .updateBefore( frame : NodeFrame )
-
-The implementation performs the update of the shadow map if necessary.
-
- | **frame**  |
-
-A reference to the current node frame.   | **Overrides:** ShadowBaseNode#updateBefore
-
 ### .updateShadow( frame : NodeFrame )
 
 Updates the shadow.
 
  | **frame**  |
 
-A reference to the current node frame.  |
+A reference to the current node frame.   | **Overrides:** ShadowBaseNode#updateShadow
 
 ### .vsmPass( renderer : Renderer )
 

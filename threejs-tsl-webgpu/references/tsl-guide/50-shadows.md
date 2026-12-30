@@ -23,6 +23,8 @@ Beyond standard shadow mapping, [Node Material](#node-material) provides dedicat
 
 ::: api shadowPositionWorld : vec3 - Accessor representing the world-space position evaluated during shadow map sampling and shadow passes. :::
 
+Custom shading contexts can also replace the shadow filter of the lights with `context.shadowFilter`, e.g. a single shadow sample per step in volumetric raymarching, where the steps of the ray already smooth the shadow. The function receives the same object as the built-in filters, such as `BasicShadowFilter`, `PCFShadowFilter`, `VSMShadowFilter` and `BasicPointShadowFilter`: `{ depthTexture, shadowCoord, shadow, depthLayer }` for directional and spot lights, and `{ depthTexture, bd3D, dp, distance, shadow }` for point lights.
+
 ```tsl castShadowNode
 import 'scenes/plane';
 import * as THREE from 'three';

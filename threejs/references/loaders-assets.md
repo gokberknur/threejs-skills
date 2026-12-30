@@ -1,4 +1,4 @@
-# Loaders, Assets, Textures I/O, Exporters (three.js r187)
+# Loaders, Assets, Textures I/O, Exporters (three.js r188)
 
 When to read this: loading glTF/other models, setting up Draco/KTX2/Meshopt decoders, loading textures / HDR / EXR / cube maps / Gaussian splats, tracking load progress, cloning skinned models, exporting scenes, or freeing loaded assets. For material/texture property semantics see `materials.md`.
 
@@ -63,6 +63,7 @@ const gl = new GLTFLoader(manager);                         // gltf's external t
 - `manager.setURLModifier(url => ...)` / `resolveURL(url)`: remap URLs (blob URLs from dropped files, zip contents, data URIs). Revoke object URLs after load.
 - `itemStart/itemEnd/itemError(url)`: for custom loaders.
 - Use separate managers for separate progress bars.
+- Ready-made startup overlay (addon, new in r188): `import { LoadingScreen } from 'three/addons/misc/LoadingScreen.js'; new LoadingScreen(renderer).show();` Call it once when the app starts. It follows `THREE.DefaultLoadingManager` (loaders that got their own manager are not counted) and the GPU resources the renderer creates, until the first frame is drawn to the screen; then it fades out and removes itself. WebGPURenderer only: it reads `renderer.info.resources` and `renderer.inspector`, which WebGLRenderer does not have.
 
 ```js
 // load from drag-and-drop File objects
@@ -128,8 +129,8 @@ const gltf = await loader.loadAsync('model.glb');
 scene.add(gltf.scene);
 ```
 
-Facts (verified in r187 source/API):
-- In r187, `DRACOLoader` and `KTX2Loader` default to decoders bundled next to the addon via `new URL('../libs/draco/draco_wasm_wrapper.js', import.meta.url)` / `libs/basis/basis_transcoder.*`. Works out of the box with a CDN import map (`import.meta.url` is the CDN URL, so the path points at the CDN copy of `examples/jsm/libs/`; the files are fetched with `FileLoader`, a CORS request, and run as a blob worker) and in bundlers that rewrite `new URL(..., import.meta.url)` (Vite, webpack 5). Bundlers that do not copy those files (some Next.js setups) give 404s: call `setDecoderPath`/`setTranscoderPath` with a folder you serve, and keep its version equal to the three version. Older tutorials requiring `setDecoderPath` first are partly obsolete but harmless.
+Facts (verified in r188 source/API):
+- In r188, `DRACOLoader` and `KTX2Loader` default to decoders bundled next to the addon via `new URL('../libs/draco/draco_wasm_wrapper.js', import.meta.url)` / `libs/basis/basis_transcoder.*`. Works out of the box with a CDN import map (`import.meta.url` is the CDN URL, so the path points at the CDN copy of `examples/jsm/libs/`; the files are fetched with `FileLoader`, a CORS request, and run as a blob worker) and in bundlers that rewrite `new URL(..., import.meta.url)` (Vite, webpack 5). Bundlers that do not copy those files (some Next.js setups) give 404s: call `setDecoderPath`/`setTranscoderPath` with a folder you serve, and keep its version equal to the three version. Older tutorials requiring `setDecoderPath` first are partly obsolete but harmless.
 - `DRACOLoader.setDecoderPath(path | {js, wasm, dep_js})`. `setDecoderConfig({type})` is deprecated (warns "will be removed in r194"); do not call it, the decoder type is picked automatically. `setWorkerLimit(n)` (default 4). Decoder/worker chosen automatically (WASM if supported). Create ONE DRACOLoader and reuse; `draco.dispose()` terminates workers when done (e.g. after the last glTF).
 - `KTX2Loader.detectSupport(renderer)` accepts WebGLRenderer or WebGPURenderer; `detectSupportAsync` is **deprecated**. `ktx2.dispose()` terminates workers. `setWorkerLimit(n)`.
 - `MeshoptDecoder` lives in `three/addons/libs/meshopt_decoder.module.js` (also `meshopt_clusterizer`, `meshopt_simplifier` there). Passed to `setMeshoptDecoder`; needed for `EXT_meshopt_compression`/`KHR_meshopt_compression`.
@@ -177,7 +178,7 @@ const center = box.getCenter(new THREE.Vector3());
 // play animation
 const mixer = new THREE.AnimationMixer(root);
 gltf.animations.forEach((clip) => mixer.clipAction(clip).play());
-// in loop: mixer.update(clock.getDelta());
+// in loop: timer.update(); mixer.update(timer.getDelta());   // const timer = new THREE.Timer(); Clock is deprecated (r183)
 ```
 
 ### Cloning
@@ -321,7 +322,7 @@ See `materials.md` section 8 for `VideoTexture`, `CanvasTexture`, `DataTexture`.
 | `SVGLoader` | `{paths, xml}` | `SVGLoader.createShapes(path)` -> `ShapeGeometry`; `defaultDPI`, `defaultUnit` |
 | `FontLoader` | `Font` | for `TextGeometry`; typeface JSON |
 | `TTFLoader` | typeface JSON | `new Font(json)`; `reversed` option |
-| `USDLoader` | `Group` | USD, USDA, USDC, USDZ |
+| `USDLoader` | `Group` | USD, USDA, USDC, USDZ. r188: a `UsdPreviewSurface` material without a roughness input gets the OpenUSD default `roughness = 0.5` (before: three's default 1), so such assets look glossier than in r187 |
 | `LUTCubeLoader` | `{title, size, domainMin, domainMax, texture3D}` (`Data3DTexture`) | `.cube` color LUTs; `setType(UnsignedByteType|FloatType)`; use with LUTPass/`lut3D` |
 | `DRACOLoader` (standalone `.drc`) | `BufferGeometry` | no materials; `geometry.computeVertexNormals()` if needed |
 | Others | | `ThreeMFLoader`, `AMFLoader`, `BVHLoader`, `GCodeLoader`, `KMZLoader`, `LDrawLoader`, `LWOLoader`, `MD2Loader`, `PCDLoader`, `PDBLoader`, `Rhino3dmLoader`, `TDSLoader`, `VOXLoader`, `VRMLLoader`, `VTKLoader`, `XYZLoader`, `MaterialXLoader`, `IESLoader`, `NRRDLoader` |
@@ -362,6 +363,8 @@ scene.add(new GaussianSplat(geom));
 | `KSPLATLoader` | GaussianSplats3D `.ksplat` | SH exposed as `sphericalHarmonics1..3` uint32 attributes |
 | `SPZLoader` | compressed `.spz` | `parse` may be async; `parseRawSPZ`, `parseRawSPZV4`; SH as `sphericalHarmonics1..3` |
 | `GLTFGaussianSplatLoaderExtension` | glTF `KHR_gaussian_splatting` | `loader.register(p => new GLTFGaussianSplatLoaderExtension(p))` |
+
+`new GaussianSplat(geometry, { autoSort = true, antialiased, filterSize })`. New in r188: `antialiased` says whether the splats were trained with antialiasing (Mip-Splatting) and must match the training, else opacities come out wrong. It defaults to `geometry.userData.antialiased`, which only `SPZLoader` sets (from the file header); for the other formats it defaults to `true`, so pass `antialiased: false` for standard 3DGS data. `filterSize` defaults to 0.1 when `antialiased`, else 0.3. `splat.dispose()` (r188) frees its GPU buffers, geometry and material.
 
 Large splat files: serve compressed (`.spz`/`.ksplat`) and show progress via `loadAsync(url, onProgress)`.
 
@@ -404,7 +407,7 @@ node_modules/three/examples/jsm/libs/
   meshopt_decoder.module.js (+ meshopt_clusterizer, meshopt_simplifier)
   fflate.module.js, ktx-parse.module.js, zstddec.module.js, utif.module.js (used by loaders)
 ```
-Copy `draco/gltf/` and `basis/` into your `public/` folder (Vite: `public/draco/`, `public/basis/`) and point `setDecoderPath('/draco/')` / `setTranscoderPath('/basis/')`; trailing slash required. CDN alternatives: `https://www.gstatic.com/draco/versioned/decoders/1.5.7/` (Draco) or `https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/` / `.../libs/basis/`. Verify the CDN version matches your installed `three`.
+Copy `draco/gltf/` and `basis/` into your `public/` folder (Vite: `public/draco/`, `public/basis/`) and point `setDecoderPath('/draco/')` / `setTranscoderPath('/basis/')`; trailing slash required. CDN alternatives: `https://www.gstatic.com/draco/versioned/decoders/1.5.7/` (Draco) or `https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/draco/gltf/` / `.../libs/basis/`. Verify the CDN version matches your installed `three`.
 
 ---
 

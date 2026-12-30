@@ -1,4 +1,4 @@
-# three.js r187 Geometry
+# three.js r188 Geometry
 
 ## When to read this
 Read when you build, modify, merge, or optimize geometry: custom `BufferGeometry`, attributes and typed arrays, indexed vs non-indexed, groups/multi-material, dynamic updates, lines/points (incl. fat lines), shapes/curves/extrusion, text, procedural voxel meshes, morph targets, and geometry utilities/modifiers. For the built-in primitive constructors table see `fundamentals.md` section 8; this file adds the shape-based ones and everything else.
@@ -88,6 +88,7 @@ Typed arrays require size up front but are needed for later in-place updates.
 `new BufferAttribute(array: TypedArray, itemSize, normalized = false)`. A plain JS array is NOT accepted by `BufferAttribute` (use `Float32BufferAttribute` etc., which wrap arrays). `array.length` must equal `itemSize * vertexCount`; `attribute.count = array.length / itemSize`.
 
 Typed attribute classes: `Float32BufferAttribute`, `Float16BufferAttribute`, `Int8/Int16/Int32BufferAttribute`, `Uint8/Uint8Clamped/Uint16/Uint32BufferAttribute`.
+- `Float16BufferAttribute(array, itemSize, normalized)` stores a real `Float16Array` since r188 (before: a `Uint16Array` of half-float bits). Pass plain numbers or a `Float16Array`, not bits from `DataUtils.toHalfFloat()`. Where the browser has no `Float16Array` it warns and falls back to `Float32Array`.
 - `normalized: true` maps integer ranges to 0..1 (unsigned) or -1..1 (signed) in the shader: pack colors as `new Uint8BufferAttribute(rgbaBytes, 4, true)` -> 4x smaller than floats; pack normals as `Int8` normalized.
 - `gpuType` only matters for integer arrays (`FloatType`/`IntType`).
 - Element accessors: `getX/Y/Z/W(i)`, `setX/Y/Z/W(i, v)`, `setXY`, `setXYZ(i, x, y, z)`, `setXYZW`, `getComponent(i, c)`, `setComponent(i, c, v)`, `set(arrayOrTyped, offset)`, `copyAt(i1, attr, i2)`, `copyArray(arr)`, `applyMatrix3/4`, `applyNormalMatrix`, `transformDirection`.
@@ -101,7 +102,7 @@ Typed attribute classes: `Float32BufferAttribute`, `Float16BufferAttribute`, `In
 ## 4. Index vs non-indexed, normals, tangents
 - **Indexed**: shared vertices -> less memory, better vertex cache. `computeVertexNormals()` averages face normals at shared vertices (smooth shading). Vertices on UV seams / hard edges must be duplicated, so computed normals show seams there (e.g. cylinder/sphere seam).
 - **Non-indexed**: every 3 consecutive vertices = a triangle. `computeVertexNormals()` gives each vertex its face normal (flat shading). `geometry.toNonIndexed()` returns a **new** non-indexed copy (no-op if already non-indexed).
-- Smooth shading with hard edges only where angle exceeds a threshold: `BufferGeometryUtils.toCreasedNormals(geometry, creaseAngle = Math.PI / 3)` (returns non-indexed). `mergeVertices` first to restore sharing: `mergeVertices(geometry, tolerance = 1e-4)` merges vertices whose attributes all match within tolerance (returns a new geometry; delete `normal`/`uv` first if you want to merge purely by position).
+- Smooth shading with hard edges only where angle exceeds a threshold: `BufferGeometryUtils.toCreasedNormals(geometry, creaseAngle = Math.PI / 3, tolerance = 1e-4)` (returns non-indexed; `tolerance`, new in r188, is how close two positions must be to count as the same vertex). `mergeVertices` first to restore sharing: `mergeVertices(geometry, tolerance = 1e-4)` merges vertices whose attributes all match within tolerance (returns a new geometry; delete `normal`/`uv` first if you want to merge purely by position).
 - `EdgeSplitModifier().modify(geometry, cutOffAngle, tryKeepNormals)` splits vertices at sharp edges (result is always indexed).
 - `computeTangents()` (indexed only; requires `position`, `normal`, `uv`) is a custom algorithm; for normal-mapped assets baked elsewhere use `BufferGeometryUtils.computeMikkTSpaceTangents(geometry, MikkTSpace, negateSign = true)` (needs a MikkTSpace WASM module you pass in; de-indexes the geometry; needs position/normal/uv).
 - If you animate vertices, recompute normals yourself (`computeVertexNormals()` after update) or set normals from math. `normalizeNormals()` fixes non-unit normals.
@@ -155,7 +156,7 @@ geometry.addGroup(0, 6, 0);            // start, count (indices if indexed else 
 geometry.addGroup(6, 6, 1);
 const mesh = new THREE.Mesh(geometry, [matA, matB]);   // array order = materialIndex
 ```
-- r187 docs: every vertex/index must belong to exactly one group (no overlaps, no gaps) when groups are used.
+- r188 docs: groups are only used when the object has a material array. Groups should not overlap (an overlapping range is rendered and raycast more than once), and vertices/indices that are in no group are not rendered.
 - Built-in groups: `BoxGeometry` 6, `CylinderGeometry` 3 (side, top, bottom), `ConeGeometry` 2; `mergeGeometries(list, true)` creates one group per input geometry.
 - Each group = one draw call; prefer texture atlas + UVs, vertex colors, or `BatchedMesh` for many looks.
 - An out-of-range `materialIndex` renders nothing for that group (no error).
@@ -209,7 +210,7 @@ geometry.morphAttributes.position = [
   new THREE.Float32BufferAttribute(targetAPositions, 3),   // same vertex count as base
   new THREE.Float32BufferAttribute(targetBPositions, 3),
 ];
-geometry.morphAttributes.normal = [ /* optional, same length */ ];
+// geometry.morphAttributes.normal = [ /* same length */ ];   // optional; WebGLRenderer throws at render on an empty array
 geometry.morphTargetsRelative = false;     // false: targets are absolute positions; true: offsets from base
 
 const mesh = new THREE.Mesh(geometry, material);
@@ -217,7 +218,7 @@ mesh.updateMorphTargets();                 // builds morphTargetInfluences + mor
 mesh.morphTargetInfluences[0] = 0.5;       // 0..1 (can exceed)
 mesh.morphTargetDictionary;                // name -> index (set attribute.name on each morph attr for names)
 ```
-- `Mesh.getVertexPosition(index, target)` returns the morphed/skinned local position.
+- `Mesh.getVertexPosition(index, target)` returns the morphed/skinned local position. `Mesh.getVertexAttribute(name, index, target)` (r188) does the same for any attribute (`target` is a Vector2, Vector3 or Vector4).
 - Do not change morph data after first render: `dispose()` and rebuild.
 - glTF morph targets work out of the box (GLTFLoader fills `morphAttributes`).
 - Needs morph support compiled into the program: adding morph targets to a mesh after first render requires `material.needsUpdate = true`.
@@ -236,7 +237,7 @@ import * as GeometryUtils from 'three/addons/utils/GeometryUtils.js';
 | `mergeAttributes(attributes)` | merge compatible `BufferAttribute`s; `null` on mismatch; no interleaved |
 | `mergeVertices(geometry, tolerance = 1e-4)` | weld duplicates -> indexed, smoother `computeVertexNormals` |
 | `mergeGroups(geometry)` | merge adjacent same-material groups |
-| `toCreasedNormals(geometry, creaseAngle = PI/3)` | smooth except sharp edges |
+| `toCreasedNormals(geometry, creaseAngle = PI/3, tolerance = 1e-4)` | smooth except sharp edges; `tolerance` added in r188 |
 | `toTrianglesDrawMode(geometry, drawMode)` | convert `TriangleStripDrawMode`/`TriangleFanDrawMode` to triangles (in place) |
 | `computeMikkTSpaceTangents(geometry, MikkTSpace, negateSign)` | MikkTSpace tangents (matches baker tools); de-indexes |
 | `computeMorphedAttributes(object)` | bake morph/skin pose |
@@ -284,7 +285,7 @@ new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xff0000, size: 0.2
 Screen-space triangle-strip lines with real width. Addons; WebGLRenderer versions in `three/addons/lines/*.js` (WebGPU versions live in `lines/webgpu/`, e.g. `Wireframe`).
 ```js
 import { Line2 } from 'three/addons/lines/Line2.js';
-import { LineGeometry } from 'three/addons/lines/LineGeometry.js';   // note: the api doc's import line contains a typo; the export is `LineGeometry`
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -352,7 +353,7 @@ new THREE.ExtrudeGeometry(shape, {
   depth: 2,                // extrusion depth
   steps: 1,                // subdivisions along depth
   curveSegments: 12,       // points per curve
-  bevelEnabled: true,      // default true in r187 (bevelThickness 0.2, bevelSize bevelThickness-0.1, bevelOffset 0, bevelSegments 3)
+  bevelEnabled: true,      // default true in r188 (bevelThickness 0.2, bevelSize bevelThickness-0.1, bevelOffset 0, bevelSegments 3)
   bevelThickness: 0.2, bevelSize: 0.1, bevelOffset: 0, bevelSegments: 3,
   extrudePath: curve3,     // extrude along a 3D curve; bevels NOT supported then
   UVGenerator: customUV,   // object with generateTopUV / generateSideWallUV

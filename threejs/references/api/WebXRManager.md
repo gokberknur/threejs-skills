@@ -50,7 +50,7 @@ The camera's transformation and projection matrix are derived from the first sub
 
 ### .getCameraTexture( xrCamera : XRCamera ) : Texture
 
-Retrieves an opaque texture from the view-aligned XRCamera. Only available during the current animation loop.
+Retrieves an opaque texture from the view-aligned `XRCamera` (e.g. `view.camera` of an `XRView`). Only available during the current animation loop.
 
  | **xrCamera**  |
 
@@ -66,7 +66,7 @@ The index of the controller.   | **Returns:** A group representing the `target r
 
 ### .getControllerGrip( index : number ) : Group
 
-Returns a group representing the `grip` space of the XR controller. Use this space for visualizing 3D objects that support the user in pointing tasks like UI interaction.
+Returns a group representing the `grip` space of the XR controller. Use this space for visualizing 3D objects held in the user's hand, like a model of the controller.
 
 Note: If you want to show something in the user's hand AND offer a pointing ray at the same time, you'll want to attached the handheld object to the group returned by `getControllerGrip()` and the ray to the group returned by `getController()`. The idea is to have two different groups in two different coordinate spaces for the same WebXR controller.
 
@@ -78,7 +78,7 @@ The index of the controller.   | **Returns:** A group representing the `grip` sp
 
 Returns the depth sensing mesh.
 
-See WebXRDepthSensing#getMesh.   **Returns:** The depth sensing mesh.
+See WebXRDepthSensing#getMesh.   **Returns:** The depth sensing mesh. Returns `null` if depth sensing is not available.
 
 ### .getDepthTexture() : Texture
 
@@ -100,7 +100,7 @@ Returns the current XR frame.   **Returns:** The XR frame. Returns `null` when u
 
 ### .getHand( index : number ) : Group
 
-Returns a group representing the `hand` space of the XR controller. Use this space for visualizing 3D objects that support the user in pointing tasks like UI interaction.
+Returns a group representing the `hand` space of the XR controller. Use this space for visualizing the user's tracked hand. The group's `joints` property holds a group for each hand joint.
 
  | **index**  |
 

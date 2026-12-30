@@ -56,6 +56,10 @@ Default is `'render'`.   **Overrides:** TextureNode#updateBeforeType
 
 ## Methods
 
+### .dispose()
+
+Frees internal resources. Should be called when the node is no longer in use.   **Overrides:** TextureNode#dispose
+
 ### .getTextureForReference( reference : RenderTarget  | CanvasTarget ) : Texture
 
 This methods returns a texture for the given render target or canvas target reference.

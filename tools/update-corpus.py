@@ -4,7 +4,7 @@
 Usage (from the threejs-skills/ folder):
 
     python3 tools/update-corpus.py                 # latest npm version
-    python3 tools/update-corpus.py 0.187.0         # explicit version
+    python3 tools/update-corpus.py 0.188.0         # explicit version
     python3 tools/update-corpus.py --dry-run       # download + report only
 
 What it does:
@@ -110,6 +110,18 @@ tsl_guide = get('https://threejs.org/tsl/content/Guide.md')
 migration = get('https://raw.githubusercontent.com/wiki/mrdoob/three.js/Migration-Guide.md').replace('\r\n', '\n')
 files_json = json.loads(get(f'https://raw.githubusercontent.com/mrdoob/three.js/r{rev}/examples/files.json'))
 llms = get('https://threejs.org/docs/llms.txt')
+# what three/tsl really exports: the docs' TSL page also lists addon functions, internal helpers and types
+tsl_exports = set(re.findall(r'[\w$]+', re.search(r'export \{([^}]*)\}', get(f'https://raw.githubusercontent.com/mrdoob/three.js/r{rev}/build/three.tsl.js')).group(1)))
+
+# Upstream doc errors as (wrong, right), each found by running the code on a release.
+# A warning below means upstream changed the passage: re-run it, then fix or drop the entry.
+ERRATA = [
+    ("const a = array( [ 0, 1, 2 ], 'uint' );",
+     "const a = array( [ uint( 0 ), uint( 1 ), uint( 2 ) ] ); // corrected: upstream passes 'uint' as a second argument, which does not compile"),
+]
+for wrong, right in ERRATA:
+    if wrong in tsl_guide: tsl_guide = tsl_guide.replace(wrong, right)
+    else: print('WARNING: erratum no longer matches the TSL guide:', wrong)
 
 # ---------- build ----------
 cat = {}; sec = grp = None
@@ -119,6 +131,13 @@ for m in re.finditer(r'<h2>([^<]*)</h2>|<h3>([^<]*)</h3>|<a href="([^"#]*)\.html
     elif m.group(3) and m.group(3) not in cat: cat[m.group(3)] = (sec, grp)
 
 api_md = {k: h2md(v) for k, v in api_html.items() if v}
+not_exported = 0
+def mark(m):
+    global not_exported
+    if m.group(1) in tsl_exports: return m.group(0)
+    not_exported += 1
+    return m.group(0) + '\n\nNot exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.'
+if 'TSL' in api_md: api_md['TSL'] = re.sub(r'^### \.([\w$]+).*$', mark, api_md['TSL'], flags=re.M)
 index_lines = []
 for page, (s, g) in sorted(cat.items(), key=lambda x: (x[1][0] or '', x[1][1] or '', x[0])):
     if page not in api_md or page in ('TSL', 'Global'): continue
@@ -154,6 +173,7 @@ if os.path.exists(old_mig):
     old_heads = set(re.findall(r'^## .*', open(old_mig).read(), re.M))
     new_heads = [h for h in re.findall(r'^## .*', migration, re.M) if h not in old_heads]
     print('New migration-guide sections:', new_heads or 'none')
+print(f'TSL reference entries not exported from three/tsl (marked): {not_exported}')
 print(f'TSL guide sections: {len(guide_files)}; manual pages: {len(manual_html)}; examples: {sum(len(v) for v in files_json.values())}')
 
 old_versions = set()

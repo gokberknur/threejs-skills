@@ -150,15 +150,19 @@ Since the NodeBuilder#cache might be temporarily overwritten by other caches, th
 
 Default is `this.cache`.
 
+### .globalVars : Object.<string, (Array.<NodeVar>|number)>
+
+This dictionary holds the node variables of the main function. It also holds the variables with an address space, which are declared in module scope. NodeBuilder#vars refers to another dictionary while the code of a TSL function is built.
+
 ### .hardwareClipping : boolean
 
 Whether the built material uses hardware clipping or not.
 
 Default is `false`.
 
-### .hashNodes : Object.<number, Node>
+### .hashNodes : Map.<number, Node>
 
-A dictionary that assigns each node to a unique hash.
+A map that assigns each node to a unique hash.
 
 ### .lightsNode : LightsNode
 
@@ -252,9 +256,9 @@ A tab value. Used for shader string generation.
 
 Default is `'\t'`.
 
-### .types : Object
+### .types : Map.<string, StructTypeNode>
 
-This dictionary holds the types of the builder.
+This map holds the types of the builder. It maps a struct name to its StructTypeNode.
 
 ### .uniforms : Object
 
@@ -293,6 +297,16 @@ Adds the given node to the internal node chain. This is used to check recursive 
  | **node**  |
 
 The node to add.  |
+
+### .addCode( codeNode : CodeNode )
+
+Adds the code of the given node to the current shader stage, after the code of its includes.
+
+While a function is being built, the node is only added to the includes of the function. The function is built once and then shared by all builders, so its includes are added whenever the function is.
+
+ | **codeNode**  |
+
+The code node.  |
 
 ### .addContext( context : Object ) : Object
 
@@ -354,6 +368,14 @@ Adds a node to this builder.
 
 The node to add.  |
 
+### .addSamplerNode( textureNode : TextureNode ) (abstract)
+
+Requests a sampler for the binding of the given texture node.
+
+ | **textureNode**  |
+
+The texture node.  |
+
 ### .addSequentialNode( node : Node )
 
 It is used to add Nodes that will be used as FRAME and RENDER events, and need to follow a certain sequence in the calls to work correctly. This function should be called after 'setup()' in the 'build()' process to ensure that the child nodes are processed first.
@@ -377,16 +399,6 @@ The sub-build layer to add.  |
 ### .build() : NodeBuilder
 
 Central build method which controls the build for the given object.   **Returns:** A reference to this node builder.
-
-### .buildAsync( yieldFn : function ) : Promise.<NodeBuilder> (async)
-
-Async version of build() that yields to main thread between shader stages. Use this in compileAsync() to prevent blocking the main thread.
-
- | **yieldFn**  |
-
-The function used to yield to the main thread.
-
-Default is `yieldToMain`.   | **Returns:** A promise that resolves to this node builder.
 
 ### .buildCode() (abstract)
 
@@ -454,7 +466,7 @@ The options of the render target.   | **Returns:** The render target.
 
 ### .declareBeforeBlock( node : Node ) : StackNode  | undefined
 
-Declares a node outside of the stacks of this build, e.g. created outside of a function, before the outermost block that would repeat it, e.g. a loop body. Blocks set up in another build or with context overrides of the current one are kept, since the node could have another value in them.
+Declares a node outside of the stacks of this build, e.g. created outside of a function, before the outermost block that would repeat it, e.g. a loop body or a TSL function that uses a global variable. Blocks set up in another build or with context overrides of the current one are kept, since the node could have another value in them.
 
  | **node**  |
 
@@ -536,7 +548,7 @@ Default is `null`.   | **Returns:** The code flow or node.build() result.
 
 ### .flowShaderNode( shaderNode : ShaderNodeInternal ) : Object
 
-Generates a code flow based on a TSL function: Fn().
+Generates a code flow based on a TSL function: Fn(). The flow also has the parameters of the function code: the inputs of the layout, each texture input with the parameters of NodeBuilder#getTextureParameters.
 
  | **shaderNode**  |
 
@@ -812,7 +824,7 @@ Returns the closest sub-build layer for the given data.
 
 The data to get the closest sub-build layer from.   | **Returns:** The closest sub-build name or null if none found.
 
-### .getCodeFromNode( node : CodeNode, type : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any' ) : NodeCode
+### .getCodeFromNode( node : CodeNode, type : string ) : NodeCode
 
 Returns an instance of NodeCode for the given code node.
 
@@ -821,12 +833,7 @@ Returns an instance of NodeCode for the given code node.
 The code node.  |
  | **type**  |
 
-The node type.  |
- | **shaderStage**  |
-
-The shader stage.
-
-Default is `this.shaderStage`.   | **Returns:** The node code.
+The node type.   | **Returns:** The node code.
 
 ### .getCodes( shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any' ) : string
 
@@ -913,6 +920,14 @@ Returns the fragCoord input variable as a native shader string.   **Returns:** T
 
 Returns the frontFacing input variable as a native shader string.   **Returns:** The frontFacing shader string.
 
+### .getFunctionNode( functionNode : FunctionNode ) : FunctionNode
+
+Returns the function node to call in the current shader stage. A call of a TSL function can be set up in another stage, and the code of TSL functions is built per stage.
+
+ | **functionNode**  |
+
+The function node of the call.   | **Returns:** The function node of the current stage.
+
 ### .getFunctionOperator( op : string ) : string (abstract)
 
 Returns the native shader operator name for a given generic name. It is a similar type of method like NodeBuilder#getMethod.
@@ -949,7 +964,7 @@ Returns the native shader method name for a given generic name. E.g. the method 
 
 The method name to resolve.   | **Returns:** The resolved method name.
 
-### .getNodeFromHash( hash : number ) : Node
+### .getNodeFromHash( hash : number  | string ) : Node
 
 Returns a node for the given hash, see NodeBuilder#setHashNode.
 
@@ -1060,18 +1075,13 @@ The shader stage.
 
 Default is `this.shaderStage`.   | **Returns:** The struct type attribute.
 
-### .getStructTypeNode( name : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any' ) : StructType
+### .getStructTypeNode( name : string ) : StructTypeNode
 
-Returns an instance of StructType for the given struct name and shader stage or null if not found.
+Returns an instance of StructTypeNode for the given struct name or null if not found.
 
  | **name**  |
 
-The name of the struct.  |
- | **shaderStage**  |
-
-The shader stage.
-
-Default is `this.shaderStage`.   | **Returns:** The struct type or null if not found.
+The name of the struct.   | **Returns:** The struct type node or null if not found.
 
 ### .getSubBuildOutput( node : Node ) : string
 
@@ -1117,6 +1127,17 @@ The expression to resolve to if the condition is true.  |
  | **elseSnippet**  |
 
 The expression to resolve to if the condition is false.   | **Returns:** The resolved method name.
+
+### .getTextureParameters( name : string, textureNode : TextureNode ) : Object.<string, Node>
+
+Returns the parameters that pass a texture to a function: the texture node, and the nodes the backend needs to sample it, e.g. its sampler. The parameters are passed in this order, with the given names in the code of the function.
+
+ | **name**  |
+
+The name of the texture parameter.  |
+ | **textureNode**  |
+
+The texture node.   | **Returns:** The nodes of the parameters, by name.
 
 ### .getType( type : string ) : string
 
@@ -1167,7 +1188,7 @@ The data type.   | **Returns:** The length.
 
 Returns the maximum number of bytes available for uniform buffers.   **Returns:** The maximum number of bytes available for uniform buffers.
 
-### .getUniformFromNode( node : UniformNode, type : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any', name : string ) : NodeUniform
+### .getUniformFromNode( node : UniformNode, type : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any', name : string ) : NodeUniform  | ParameterNode
 
 Returns an instance of NodeUniform for the given uniform node.
 
@@ -1186,7 +1207,7 @@ Default is `this.shaderStage`.  |
 
 The name of the uniform.
 
-Default is `null`.   | **Returns:** The node uniform.
+Default is `null`.   | **Returns:** The node uniform, or the parameter that replaces it in the code of a function.
 
 ### .getUniforms( shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any' ) : string (abstract)
 
@@ -1212,7 +1233,7 @@ The array length.
 
 Default is `null`.   | **Returns:** The shader string.
 
-### .getVarFromNode( node : VarNode, name : string, type : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any', readOnly : boolean, local : boolean, property : string ) : NodeVar
+### .getVarFromNode( node : VarNode, name : string, type : string, shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any', readOnly : boolean, local : boolean, property : string, addressSpace : string ) : NodeVar
 
 Returns an instance of NodeVar for the given variable node.
 
@@ -1248,7 +1269,12 @@ Default is `false`.  |
 
 The node data property that holds the variable. Allows a node to own more than one variable.
 
-Default is `'variable'`.   | **Returns:** The node variable.
+Default is `'variable'`.  |
+ | **addressSpace**  |
+
+The address space of the variable. A variable with an address space is declared in module scope.
+
+Default is `null`.   | **Returns:** The node variable.
 
 ### .getVars( shaderStage : 'vertex'  | 'fragment'  | 'compute'  | 'any', global : boolean ) : string
 
@@ -1344,6 +1370,14 @@ Whether the given attribute name is defined in the geometry or not.
 
 The attribute name.   | **Returns:** Whether the given attribute name is defined in the geometry.
 
+### .hasReadUsage( node : Node ) : boolean
+
+Returns whether the given node has been read in any shader stage.
+
+ | **node**  |
+
+The node to check.   | **Returns:** Whether the node has been read.
+
 ### .hasWriteUsage( node : Node ) : boolean
 
 Returns whether the given node has been written to in any shader stage.
@@ -1403,6 +1437,14 @@ Whether the material is using flat shading or not.   **Returns:** Whether the ma
 ### .isFlipY() : boolean (abstract)
 
 Whether to flip texture data along its vertical axis or not. WebGL needs this method evaluate to `true`, WebGPU to `false`.   **Returns:** Whether to flip texture data along its vertical axis or not.
+
+### .isGlobalVariable( node : Node ) : boolean
+
+Returns whether the given node is a global variable for the TSL function that is being built: the function uses the variable but does not declare it, since `toVar()` was not called in a stack of the function. What makes a variable global is where it is declared, not where it is used.
+
+ | **node**  |
+
+The node to check.   | **Returns:** Whether the node is a variable declared outside of the function that is being built.
 
 ### .isInteger( type : string ) : boolean
 
@@ -1508,6 +1550,20 @@ Removes the last stack node from the internal stack.   **Returns:** The removed 
 
 Removes the last sub-build layer from the node builder.   **Returns:** The removed sub-build layer.
 
+### .resolveNode( node : Node, isTarget : function, callback : function ) : Node
+
+Follows the setup output of the given node until a node accepted by `isTarget()` is found and returns the result of `callback( target )`. A stack keeps its statements, e.g. the statements of a function whose returned node is the target.
+
+ | **node**  |
+
+The node to resolve.  |
+ | **isTarget**  |
+
+Whether the given node is the target.  |
+ | **callback**  |
+
+Returns the result for the target.   | **Returns:** The result, or `null` if no target is found.
+
 ### .setActiveStack( stack : StackNode )
 
 Adds an active stack to the internal stack.
@@ -1540,7 +1596,7 @@ Sets builder's context.
 
 The context to set.  |
 
-### .setHashNode( node : Node, hash : number )
+### .setHashNode( node : Node, hash : number  | string )
 
 The builder maintains each node in a hash-based dictionary. This method sets the given node (value) with the given hash (key) into this dictionary.
 

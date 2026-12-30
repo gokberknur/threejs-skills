@@ -22,6 +22,14 @@ In modern rendering and deferred pipelines (MRT), packing reduces memory bandwid
 - **xy**: `vec2` - The X and Y coordinates in the `[-1, 1]` range.
 :::
 
+::: api packNormalToOctahedral( normal ) : vec2 - Encodes a nonzero direction as signed octahedral coordinates in `[-1, 1]`. The input does not need to be normalized. Store the result in a signed two-channel format such as RG16F.
+- **normal**: `vec3` - The nonzero direction to encode.
+:::
+
+::: api unpackOctahedralToNormal( encoded ) : vec3 - Decodes signed octahedral coordinates back into a normalized direction.
+- **encoded**: `vec2` - The signed octahedral coordinates in `[-1, 1]`.
+:::
+
 ### Float & Vector Bit-Packing
 
 ::: api packSnorm2x16( value ) : uint - Packs two signed normalized floats into a single 32-bit unsigned integer. :::

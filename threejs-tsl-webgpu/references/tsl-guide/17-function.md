@@ -156,7 +156,9 @@ A **Layout** defines the signature of a TSL function, specifying its parameter t
 - **Layout**:
   - Generates an equivalent native function based on the `NodeBuilder` target backend (e.g. WGSL or GLSL).
   - Compiled once into the shader program and efficiently reused across materials via a persistent cache.
-  - The function body must depend only on its explicit inputs and constants, not on uniforms or material context, since the generated function is shared across shaders.
+  - The function body must depend only on its explicit inputs, constants and uniforms, not on material context. A function that only uses its inputs and constants is shared across shaders, while a function that reads uniforms is generated per shader, since each shader declares its own uniforms.
+  - Inputs can be textures, declared with the types `'texture'`, `'cubeTexture'` or `'texture3D'`, so each call samples the texture node passed to it.
+  - Variables declared outside of the function with `.toVar()` can be read and assigned in its body. They are declared in module scope and shared with the caller, see [Variables](#variables).
   - Parameters can have default values. Missing inputs are completed with the defaults at the call site, so values like `uv()` are evaluated where the function is called.
 
 <code name="layoutExample">Layout example</code>
@@ -196,6 +198,15 @@ const scaleUV = Fn( ( [ scale = float( 2 ), coord = uv() ] ) => {
 	return coord.mul( scale );
 
 }, { scale: 'float', coord: 'vec2', return: 'vec2' } );
+
+// Layout with a texture input: each call passes its own texture node
+const sampleMap = Fn( ( [ map, coord ] ) => {
+
+	return map.sample( coord ).rgb;
+
+}, { map: 'texture', coord: 'vec2', return: 'vec3' } );
+
+const blended = sampleMap( texture( mapA ), uv() ).add( sampleMap( texture( mapB ), uv().yx ) );
 ```
 
 > AI: Prefer the compact layout object `Fn( fn, { a: 'float', return: 'vec3' } )` over the verbose `.setLayout( { name, type, inputs } )` form. Since r187, layout functions support default parameters. The defaults are resolved once per function and shared by all calls, so a default that must be evaluated per build should be a node like `Fn( ... ).once()().toVar( name )` (e.g. `workingLuminanceCoefficients`). If a default depends on another parameter, the call is expanded inline instead of generating a native function.

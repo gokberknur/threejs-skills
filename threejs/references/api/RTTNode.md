@@ -14,7 +14,9 @@ Constructs a new RTT node.
 
  | **node**  |
 
-The node to render a texture with.  |
+The node to render a texture with. If no node is applied, no resources are allocated and the node references the texture of its base node (used by clones).
+
+Default is `null`.  |
  | **width**  |
 
 The width of the internal render target. If no width is applied, the render target is automatically resized.
@@ -89,7 +91,7 @@ Default is `true`.
 
 ### .updateBeforeType : string
 
-The `updateBeforeType` is set to `NodeUpdateType.FRAME` since the node updates the texture once per frame in its RTTNode#updateBefore method.
+The `updateBeforeType` is set to `NodeUpdateType.FRAME` since the node updates the texture once per frame in its RTTNode#updateBefore method. Nodes without a node to render (e.g. clones) don't update.
 
 Default is `'frame'`.   **Overrides:** TextureNode#updateBeforeType
 

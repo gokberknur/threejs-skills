@@ -4,15 +4,16 @@
     {
       "id": 1,
       "prompt": "Using three.js WebGPURenderer and TSL, make a MeshStandardMaterial whose color is a procedural animated gradient (based on world position and time) and whose vertices are displaced along the normal with a sine wave. Also show a bloom post-processing effect on it. Latest three.js.",
-      "expected_output": "Imports from 'three/webgpu' and 'three/tsl' only; uses colorNode with positionWorld/time/mix, positionNode = positionLocal.add(normalLocal.mul(sin(...))), RenderPipeline (not EffectComposer; PostProcessing acceptable only as noted deprecated alias) with pass(scene,camera), bloom from three/addons/tsl/display/BloomNode.js, setAnimationLoop and no ShaderMaterial/GLSL strings; function names exist in r187 (Fn, uniform, time, positionLocal, normalLocal, sin, mix).",
+      "expected_output": "Imports from 'three/webgpu' and 'three/tsl' only; uses colorNode with positionWorld/time/mix, positionNode = positionLocal.add(normalLocal.mul(sin(...))), RenderPipeline (not EffectComposer; PostProcessing acceptable only as noted deprecated alias) with pass(scene,camera), bloom from three/addons/tsl/display/BloomNode.js, setAnimationLoop and no ShaderMaterial/GLSL strings; function names exist in r188 (Fn, uniform, time, positionLocal, normalLocal, sin, mix).",
       "assertions": [
         "Imports only from three/webgpu, three/tsl and three/addons (never bare three)",
         "Sets positionNode = positionLocal + normalLocal * sine of time (vertex displacement)",
         "Sets colorNode from positionWorld and time via TSL nodes (no GLSL strings, no ShaderMaterial)",
         "Post-processing uses RenderPipeline (or PostProcessing noted as deprecated alias) with pass() and bloom from three/addons/tsl/display/BloomNode.js, not EffectComposer",
-        "Every TSL function used exists in r187 (Fn, uniform, time, sin, mix, positionLocal, normalLocal, positionWorld, pass, bloom)",
+        "Every TSL function used exists in r188 (Fn, uniform, time, sin, mix, positionLocal, normalLocal, positionWorld, pass, bloom)",
         "Uses renderer.setAnimationLoop or awaits renderer.init() before rendering",
-        "Targets r187: any pinned or stated version is three@0.187.x / r187, and no API that r187 deprecates or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync)"
+        "Version: any pinned or stated version is three@0.188.x / r188",
+        "No API that r188 or an earlier release deprecated or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync, LightProbe, GTAOPass, SAOPass, SSAOPass, SSRPass, TAARenderPass, GammaCorrectionShader, builtinGIContext, storage() with a count argument), and every three/addons import path exists in r188"
       ]
     },
     {
@@ -23,11 +24,12 @@
         "Imports from three/webgpu and three/tsl only (no ShaderMaterial / GLSL)",
         "Stores position and velocity in GPU storage buffers (instancedArray or storage) with one element per particle",
         "Compute kernel written with Fn and instanceIndex, applying gravity and respawning below y=-5 with If/select",
-        "r187 dispatch rule: a .compute(count) node is dispatched with renderer.compute(node) and no size (a size is passed only to computeKernel nodes)",
-        "Wherever instanceIndex feeds float math (spreading positions, random seeds, hashes), it is converted to float first (toFloat() / float()), and no integer node is multiplied by a fractional literal",
+        "Dispatch rule (since r187): a .compute(count) node is dispatched with renderer.compute(node) and no size (a size is passed only to computeKernel nodes)",
+        "Integer rules: where instanceIndex feeds float math (spreading positions, scaling by a fraction) it is converted to float first (toFloat() / float()), no integer node is multiplied by a fractional literal, and hash() gets an integer seed such as hash(instanceIndex) (r188 documents the seed as uint; a fractional float seed is truncated)",
         "Renders the particles as points reading the storage buffer in positionNode (or toAttribute)",
         "Initializes the renderer before compute (await renderer.init() or setAnimationLoop)",
-        "Targets r187: any pinned or stated version is three@0.187.x / r187, and no API that r187 deprecates or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync)"
+        "Version: any pinned or stated version is three@0.188.x / r188",
+        "No API that r188 or an earlier release deprecated or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync, LightProbe, GTAOPass, SAOPass, SSAOPass, SSRPass, TAARenderPass, GammaCorrectionShader, builtinGIContext, storage() with a count argument), and every three/addons import path exists in r188"
       ]
     },
     {
@@ -41,7 +43,8 @@
         "Handles smoothstep with edge0 > edge1 (undefined in WGSL), e.g. via oneMinus(smoothstep(0, 0.02, x)) or swapped edges with a note",
         "Outputs vec3(ring) * vec3(0.2, 0.6, 1.0) and addresses color space: colorNode output is converted to the output color space, unlike a raw gl_FragColor write, so the result is matched explicitly or the difference is explained",
         "Imports from three/webgpu and three/tsl",
-        "Targets r187: any pinned or stated version is three@0.187.x / r187, and no API that r187 deprecates or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync)"
+        "Version: any pinned or stated version is three@0.188.x / r188",
+        "No API that r188 or an earlier release deprecated or removed (Clock, renderer.library.addLight, iridescenceThicknessRange, PCFSoftShadowMap, ColorManagement.fromWorkingColorSpace, transformedNormalView, renderAsync, LightProbe, GTAOPass, SAOPass, SSAOPass, SSRPass, TAARenderPass, GammaCorrectionShader, builtinGIContext, storage() with a count argument), and every three/addons import path exists in r188"
       ]
     }
   ]

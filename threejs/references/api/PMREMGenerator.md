@@ -40,7 +40,7 @@ Generates a PMREM from an LDR or HDR cubemap. The cube face size matches the inp
 The cubemap texture to be converted.  |
  | **renderTarget**  |
 
-The render target to use.
+A PMREM previously returned by this generator to reuse. Its size must match the PMREM being generated.
 
 Default is `null`.   | **Returns:** The resulting PMREM.
 
@@ -53,7 +53,7 @@ Generates a PMREM from an LDR or HDR equirectangular texture. The cube face size
 The equirectangular texture to be converted.  |
  | **renderTarget**  |
 
-The render target to use.
+A PMREM previously returned by this generator to reuse. Its size must match the PMREM being generated.
 
 Default is `null`.   | **Returns:** The resulting PMREM.
 

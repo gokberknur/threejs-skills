@@ -81,7 +81,7 @@ Overwritten and set to `NearestFilter` by default.
 
 Default is `NearestFilter`.   **Overrides:** Texture#minFilter
 
-### .unpackAlignment : boolean
+### .unpackAlignment : number
 
 Specifies the alignment requirements for the start of each pixel row in memory.
 

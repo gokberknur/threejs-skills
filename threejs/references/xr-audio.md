@@ -1,4 +1,4 @@
-# WebXR and audio (three.js r187)
+# WebXR and audio (three.js r188)
 
 When to read this: building VR/AR (WebXR) experiences with three.js (session buttons, controllers, hands, hit test, planes, lighting estimation, depth sensing, layers) or adding sound (Audio, PositionalAudio, AudioListener, AudioAnalyser). XR classes `WebXRManager` (WebGLRenderer) and `XRManager` (WebGPURenderer) are reached through `renderer.xr` and share most of the public API.
 
@@ -31,7 +31,7 @@ document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));   // creates "ENTER VR" button + requests the session on click
 
 renderer.setAnimationLoop((time, frame) => {       // REQUIRED instead of requestAnimationFrame: the XR session owns the frame loop
-  renderer.render(scene, camera);                  // frame = XRFrame (null outside a session)
+  renderer.render(scene, camera);                  // frame = XRFrame (undefined outside a session)
 });
 ```
 
@@ -178,11 +178,12 @@ Example `webxr_ar_hittest`. The renderer needs `alpha: true` in the example (tra
 ```js
 import { XREstimatedLight } from 'three/addons/webxr/XREstimatedLight.js';
 ARButton.createButton(renderer, { optionalFeatures: ['light-estimation'] });
-const xrLight = new XREstimatedLight(renderer /*, environmentEstimation = true */);   // Group: .directionalLight, .lightProbe, .environment (cube map)
+const xrLight = new XREstimatedLight(renderer /*, environmentEstimation = true */);   // Group: .directionalLight, .lightProbe (1x1x1 LightProbeGridWebGL), .environment (cube map)
 xrLight.addEventListener('estimationstart', () => { scene.add(xrLight); if (xrLight.environment) scene.environment = xrLight.environment; });
 xrLight.addEventListener('estimationend',   () => { scene.remove(xrLight); scene.environment = defaultEnv; });
 ```
 Add the light only after `estimationstart` fires (some devices never provide it); fall back to your own lights. `xrLight.dispose()`. Example `webxr_ar_lighting`. WebGLRenderer only (`XREstimatedLight( renderer : WebGLRenderer, ...)`).
+Since r188 `xrLight.lightProbe` is a `1x1x1` `LightProbeGridWebGL` (child of the group, 1e5 units wide, hidden until the first estimate), not a `LightProbe`. It has no `sh` property: the estimated spherical harmonics are packed into the grid's `texture`. Code that read `xrLight.lightProbe.sh` or copied it into its own `LightProbe` no longer works (`LightProbe` lights nothing since r188); add the `XREstimatedLight` group to the scene and scale with `xrLight.lightProbe.intensity`.
 
 ### Camera access
 `requiredFeatures: ['camera-access']`; per frame: `const view = frame.getViewerPose(renderer.xr.getReferenceSpace()).views[0]; const tex = renderer.xr.getCameraTexture(view.camera);` (opaque texture valid only inside that frame's animation callback). Example `webxr_ar_camera_access`.

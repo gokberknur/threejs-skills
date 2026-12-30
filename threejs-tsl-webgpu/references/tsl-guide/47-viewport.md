@@ -49,6 +49,22 @@ Viewport nodes return values and textures representing the screen-space viewport
 - **depth**: `float` - Depth value, e.g. sampled from a depth texture.
 :::
 
+::: api isDepthInFront( depth, referenceDepth ) : bool - Returns `true` if the depth value is in front of the reference depth value, i.e. closer to the camera. Takes the renderer's reversed depth buffer into account.
+- **depth**: `float` - The depth value.
+- **referenceDepth**: `float` - The reference depth value.
+:::
+
+::: api linearDepth( depth? ) : float - Converts a depth buffer value to linear depth in the `[0, 1]` range (near to far). Perspective, orthographic, logarithmic and reversed depth are handled according to the camera and renderer.
+- **depth**: `float` - (Optional) The depth buffer value. Defaults to the depth of the current fragment.
+:::
+
+::: api depthToViewZ( depth, near, far, camera ) : float - Converts a depth buffer value to view-space Z. Supports perspective and orthographic cameras and any depth buffer type.
+- **depth**: `float` - The depth buffer value.
+- **near**: `float` - The camera's near value.
+- **far**: `float` - The camera's far value.
+- **camera**: `Camera` - The camera that produced the depth value.
+:::
+
 > AI: Prefer `isBackgroundDepth( depth )` over manual checks like `depth.greaterThanEqual( 1.0 )` or `depth.equal( 1.0 )` to detect background pixels in post-processing, since the far plane is `0` with a reversed depth buffer.
 
 ### Utils

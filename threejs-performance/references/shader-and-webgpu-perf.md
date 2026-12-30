@@ -1,10 +1,10 @@
-# Shader Cost, Program Churn and WebGPU / TSL Performance (three.js r187)
+# Shader Cost, Program Churn and WebGPU / TSL Performance (three.js r188)
 
 ## When to read this
 
 Read when the GPU is shader-bound (fill rate, expensive materials), when custom shaders or `onBeforeCompile` cause hitches or program counts to grow, when moving simulation / particles to the GPU, when porting from WebGLRenderer to WebGPURenderer, or when choosing between Points, InstancedMesh and compute particles, GPU picking vs raycasting, and morph/skin approaches.
 
-GLSL-level statements about GPU hardware are general graphics knowledge (rule of thumb); API statements were checked against the r186 docs and source; every "in r186" claim was re-checked against r187.
+GLSL-level statements about GPU hardware are general graphics knowledge (rule of thumb); API statements were checked against the r186 docs and source; every versioned claim was re-checked against r188.
 
 ## Table of contents
 
@@ -60,7 +60,7 @@ Things that force a new program or recompile:
    const mat = new THREE.MeshStandardMaterial();
    mat.onBeforeCompile = (shader) => {
      shader.uniforms.uTime = timeUniform;                 // share one uniform object across materials
-     shader.vertexShader = shader.vertexShader.replace(
+     shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
        '#include <begin_vertex>',
        '#include <begin_vertex>\n transformed.y += sin(uTime + position.x) * 0.1;'
      );
@@ -95,8 +95,9 @@ camData.add(new THREE.Uniform(camera.matrixWorldInverse));
 
 material.uniformsGroups = [camData];
 
-// GLSL (ShaderMaterial, glslVersion = THREE.GLSL3):
-// layout(std140) uniform ViewData { mat4 projectionMatrix; mat4 viewMatrix; };
+// GLSL (ShaderMaterial, glslVersion = THREE.GLSL3). The members need their own names:
+// ShaderMaterial already declares projectionMatrix and viewMatrix (RawShaderMaterial does not)
+// layout(std140) uniform ViewData { mat4 uProjection; mat4 uView; };
 ```
 
 - Only for `ShaderMaterial` and so only for WebGLRenderer (`UniformsGroup.md`: "only supported in WebGLRenderer"); `webgl_ubo.html` and `webgl_ubo_arrays.html` are the examples.
@@ -112,13 +113,13 @@ material.uniformsGroups = [camData];
 
 - Each (object, material, render context, lights, ...) combination becomes a cached `RenderObject`, holding the compiled node builder output, the pipeline and the bind groups. It is reused every frame.
 - When `material.version` changes (that is, `material.needsUpdate = true`) the renderer recomputes the material cache key; if the key equals the original, the object keeps its pipeline and only the version is updated (cheap); if different, the old RenderObject is disposed and a new one is built (shader generation + pipeline creation, a hitch).
-- The key includes (from `getMaterialCacheKey`): `customProgramCacheKey()`, every material property except `is*`, `_private`, `visible`, `version`, `uuid`, `name`, `opacity`, `userData`; numeric values are reduced to on/off (0 vs nonzero) except `side`, so changing `roughness` between 0.3 and 0.8 does not alter the key, but 0 to nonzero does; texture properties contribute mapping, uv `channel` (added to the key in r187, #34773) and, on WebGPU, filter/wrap modes (they are part of the bindings); clipping state; geometry attribute layout (names, strides, itemSize, normalized, morph targets, index presence); skeleton bone count; batched mesh and instancing flags.
+- The key includes (from `getMaterialCacheKey`): `customProgramCacheKey()`, every material property except `is*`, `_private`, `visible`, `version`, `uuid`, `name`, `opacity`, `userData`; numeric values are reduced to on/off (0 vs nonzero) except the enums `side`, `blending`, `combine` and `normalMapType`, so changing `roughness` between 0.3 and 0.8 does not alter the key, but 0 to nonzero does; texture properties contribute mapping, uv `channel` (added to the key in r187, #34773), the `format` of a `normalMap` (r188, #35746) and, on WebGPU, filter/wrap modes (they are part of the bindings); clipping state; geometry attribute layout (names, typed-array type since r188, strides, itemSize, normalized, morph targets, index presence); skeleton bone count; batched mesh and instancing flags.
 - Consequences:
   - Swapping a texture for another texture with the same sampler settings does not rebuild the pipeline; changing `magFilter/minFilter/wrap*` does (WebGPU).
   - Geometry with a different attribute set under the same material creates a new RenderObject/pipeline. Keep attribute layouts consistent among meshes sharing a material.
   - Assigning different node graphs (`colorNode`, `positionNode`, ...) to a material and setting `needsUpdate = true` rebuilds. Prefer driving variation with uniforms (`uniform(...).value = x`) instead of swapping nodes.
   - Many variants of one node material (colors, params): `new THREE.NodeMaterialInstance( baseMaterial )` (r187) shares the base material's single shader build and reads per-instance values through `materialReference()` (docs: "All instances created from the same node material share a single shader build").
-  - `Object3D.static = true` (WebGPURenderer only, `Object3D.md`) lets the renderer skip some per-frame state checks for objects whose geometry and material no longer change (`webgpu_performance.html` toggles it for a whole model). Use for scenery. Setting it and then mutating geometry/material gives stale results.
+  - `Object3D.static = true` (WebGPURenderer only, `Object3D.md`) lets the renderer skip some per-frame state checks for objects whose world transform, geometry and material no longer change after the first render (`webgpu_performance.html` toggles it for a whole model). Use for scenery. Setting it and then mutating geometry/material gives stale results.
 - Pipelines and bind groups are shared between objects whose render object data match; bind groups are updated when bound resources change. Texture and buffer resources are managed per resource, not per material. Fewer unique materials/geometry layouts means fewer pipelines and bind group switches.
 - `renderer.info.memory.programs` / `programsSize` (WebGPU `Info`) track active programs.
 
@@ -139,7 +140,7 @@ TSL (`three/tsl`) builds a node graph; `NodeBuilder` generates WGSL (or GLSL for
    ```
    Use `.toVar()` for values mutated later (`assign`, `addAssign`, ...) and for values read many times; use `const` JS variables to share node references (graph sharing) for pure expressions the builder can cache.
 2. `Fn(...).once()`: marks the function body so it is generated once and its result reused for later calls with the same sub-build (source: `ShaderNode.once`, `properties[subBuildProperty] = result`). Use for heavy helper functions invoked from many places, where call sites would otherwise re-expand the body.
-3. `isolate(node)` (`IsolateNode`) controls cache sharing during build; the old `cache()` helper is deprecated in r186. Use it only to prevent unwanted caching of a sub-graph.
+3. `isolate(node)` (`IsolateNode`) controls cache sharing during build; the old `cache()` helper is deprecated (since r181). Use it only to prevent unwanted caching of a sub-graph.
 4. `Loop`, `If`, `Break`: real control flow. Keep loops bounded, hoist invariant math out of loops, avoid dynamic loop bounds that come from per-pixel data.
 5. Precompute on the CPU what is constant: wrap JS numbers/vectors in `uniform()` only if they change; constants as plain numbers fold into the shader.
 6. Node materials: set only the node slots you need (`colorNode`, `normalNode`, `positionNode`, `opacityNode`, `emissiveNode`). Every slot adds code. Use the simplest node material class (`MeshBasicNodeMaterial` < `MeshLambertNodeMaterial` < `MeshPhongNodeMaterial` < `MeshStandardNodeMaterial` < `MeshPhysicalNodeMaterial`), same ladder as section 1.
@@ -147,6 +148,7 @@ TSL (`three/tsl`) builds a node graph; `NodeBuilder` generates WGSL (or GLSL for
 8. Textures in TSL: `texture(tex)` samples with a sampler; `textureLoad` skips filtering; `textureStore` (storage textures) writes from compute. WebGPU limits sampled textures per shader stage (spec default limit 16, rule of thumb): large node graphs that sample many maps can hit it.
 9. Output color transform and tone mapping are applied once at the end (`renderOutput`/pipeline); do not tone map intermediate nodes.
 10. Debug generated shaders and node counts with the Inspector (`tsl-graph` extension, `inspect(node)` hooks), and keep an eye on the pipeline count (`info.memory.programs`).
+11. Dead code elimination (r188): `NodeBuilder` removes code that does not contribute to the output. Variables that are never read, the assignments to them, and branches or loops that only assign such variables are not analyzed, generated or updated. So a leftover `.toVar()` or a debug branch costs nothing in the shader. A call to a TSL function whose return value is unused is kept only if the function has side effects (it writes a storage buffer or assigns a global variable): a helper you call only for its effect must really write something, or the call disappears.
 
 ---
 
@@ -167,6 +169,7 @@ const myGroup = uniformGroup('material', 1);              // custom non-shared g
 
 Facts (source `UniformGroupNode.js`):
 
+- Each group a material reads from becomes its own bind group, and the WebGPU backend allows 4 per pipeline: a material that reads uniforms from five groups fails with `bindGroupLayoutCount (5) is larger than the maximum allowed (4)`. The WebGL2 backend has no such limit.
 - `objectGroup`: uniform buffer per object (`NodeUpdateType.OBJECT`); `renderGroup`: shared buffer updated once per render call; `frameGroup`: shared buffer updated once per frame.
 - `shared = true` groups share the same GPU buffer across all materials that use them (no duplicate upload), `order` sorts groups (shared groups typically first). Calling `group.update()` marks it as needing upload.
 - Put values that are identical across all objects (time, camera-derived constants, global wind) in `frameGroup`/`renderGroup`; keep `objectGroup` for truly per-object values. Many small per-object buffers cost bind group churn.
@@ -214,8 +217,8 @@ renderer.setAnimationLoop(() => {
 
 API facts:
 
-- `instancedArray(count, type)` creates a storage buffer attribute usable both as `storage` in compute and as an instanced attribute in render; `attributeArray(count, type)` is the non-instanced variant. `storage(bufferAttribute, type, count)` wraps your own `StorageBufferAttribute` / `StorageInstancedBufferAttribute`. `.element(index)` gives read/write access to one element; `.toAttribute()` exposes it as a vertex attribute (instanced draws); `.toReadOnly()` available where you only read (check `StorageBufferNode.md`).
-- `compute(node, count, workgroupSize)` / `node.compute(count, workgroupSize)`: `count` is the number of invocations (a number) or `[x, y, z]` dispatch size; `workgroupSize` defaults to `[64]`. `computeKernel(node, workgroupSize)` creates a kernel without a count (dispatch size set later, or via `IndirectStorageBufferAttribute`).
+- `instancedArray(count, type)` creates a storage buffer attribute usable both as `storage` in compute and as an instanced attribute in render; `attributeArray(count, type)` is the non-instanced variant. `storage(bufferAttribute, type)` wraps your own `StorageBufferAttribute` / `StorageInstancedBufferAttribute` (r188 removed the third `count` argument; the count comes from the attribute). `storageStruct(attribute, structType)` (r188, WebGPU only) binds a buffer as one struct, for example an atomic counter followed by a runtime-sized array. `.element(index)` gives read/write access to one element; `.toAttribute()` exposes it as a vertex attribute (instanced draws); `.toReadOnly()` available where you only read (check `StorageBufferNode.md`).
+- `compute(node, count, workgroupSize)` / `node.compute(count, workgroupSize)`: `count` is the number of invocations (a number), an `[x, y, z]` dispatch size (workgroups per dimension), or an `IndirectStorageBufferAttribute` whose first three values give that grid (documented in r188; arrays and indirect dispatch need the WebGPU backend); `workgroupSize` defaults to `[64]`. `computeKernel(node, workgroupSize)` creates a kernel without a count (dispatch size set later, or via `IndirectStorageBufferAttribute`).
 - Workgroup size (rule of thumb): keep the product a multiple of the hardware wave size (32 on NVIDIA, 32 or 64 on AMD, 32 on Apple/Intel varies); 64 is a good default for 1D; 8x8 for 2D image kernels; larger groups only if you use workgroup shared memory (`workgroupArray`, `workgroupBarrier`). The WebGPU per-workgroup invocation limit is 256 by default (spec default).
 - Built-ins: `instanceIndex` (global invocation index in compute / instance in render), `globalId`, `localId`, `workgroupId`, `invocationLocalIndex`, `workgroupArray(type, count)`, `workgroupBarrier()`, atomics (`atomicAdd`, ...). Use shared memory for reductions (`webgpu_compute_reduce.html`) to cut global memory traffic.
 - Dispatch granularity: dispatch once per frame with enough work per invocation (avoid dispatching thousands of tiny kernels). Merge kernels that touch the same data, but separate passes are needed between steps that depend on each other's output across invocations (use multiple compute nodes in an array: `renderer.compute([a, b, c])`).
@@ -236,7 +239,7 @@ Reading GPU data on the CPU synchronizes the pipeline: the CPU waits for the GPU
 - `renderer.getArrayBufferAsync(storageAttribute, target, offset, count)` (WebGPURenderer): async copy of a storage buffer to the CPU. Pass a `ReadbackBuffer` (`new ReadbackBuffer(maxByteLength)`) as `target` to reuse the staging buffer; call `readbackBuffer.release()` when done so the GPU can reuse it (docs). Read back small data (counts, reduction results), at low frequency, and consume it a frame or more later.
 - `renderer.readRenderTargetPixelsAsync(rt, x, y, w, h, ...)` is async in WebGPURenderer and WebGLRenderer (use it instead of the synchronous `WebGLRenderer.readRenderTargetPixels`, which blocks).
 - `renderer.waitForGPU()` is deprecated; do not use it to "synchronize".
-- Replace readbacks by GPU-side use: indirect draws/dispatches (next section), GPU culling, GPU picking with a 1 x 1 target, or sort/prefix-sum in compute (`BitonicSort`, `CountingSort` in addons; example `webgpu_compute_sort_bitonic.html`).
+- Replace readbacks by GPU-side use: indirect draws/dispatches (next section), GPU culling, GPU picking with a 1 x 1 target, or sort/prefix-sum in compute (`BitonicSort`, `CountingSort` and, new in r188, `PrefixSum` in `three/addons/gpgpu/`; examples `webgpu_compute_sort_bitonic.html`, `webgpu_compute_prefix_sum.html`). In r188 the `BitonicSort` constructor no longer takes the renderer: `new BitonicSort(dataBuffer, { workgroupSize })`, then `sort.compute(renderer)` or `sort.computeStep(renderer)`.
 - Do not `await` the result inside the render loop in a way that blocks the next frame; start the read, handle the promise later, ignore if stale.
 - `renderer.info.memory.readbackBuffers` / `readbackBuffersSize` (WebGPU Info) show live readback resources; leaking them wastes memory.
 
@@ -244,7 +247,7 @@ Reading GPU data on the CPU synchronizes the pipeline: the CPU waits for the GPU
 
 ## 9. Indirect draws, render bundles, `static`
 
-- Indirect dispatch (node must come from `computeKernel()` since r187; count nodes throw): `renderer.compute(node, indirectStorageBufferAttribute)` takes `IndirectStorageBufferAttribute` for the dispatch size written by an earlier compute pass (GPU decides the workload). Indirect draw: `webgpu_struct_drawindirect.html` (see also `IndirectStorageBufferAttribute.md`). Together with GPU frustum culling in compute this is the high-end route for huge scenes (no CPU culling cost).
+- Indirect dispatch (node must come from `computeKernel()` since r187; count nodes throw): `renderer.compute(node, indirectStorageBufferAttribute)` takes `IndirectStorageBufferAttribute` for the dispatch size written by an earlier compute pass (GPU decides the workload). Alternative: pass the attribute as the `count` of `compute()` and call `renderer.compute(node)`. Indirect draw: `webgpu_struct_drawindirect.html` (see also `IndirectStorageBufferAttribute.md`). Together with GPU frustum culling in compute this is the high-end route for huge scenes (no CPU culling cost).
 - Render bundles: `BundleGroup` records draw commands once and replays them: reduces CPU encode time for static content (`draw-calls-and-geometry.md` section 15). `static = true` by default; set `needsUpdate = true` after changing anything inside.
 - `Object3D.static` (WebGPURenderer): see section 4.
 - `renderer.isOccluded(object)`: occlusion query for visibility feedback (`webgpu_occlusion.html`); results arrive asynchronously (one-frame-late use).
@@ -263,9 +266,9 @@ await renderer.compileAsync(scene, camera);                 // all materials/obj
 await renderer.compileComputeAsync(computeNodes);           // compute pipelines
 ```
 
-- `Renderer.compile()` is an alias for `compileAsync()` in r187 (`Renderer.md`). WebGLRenderer has both `compile` (sync, blocking) and `compileAsync` (uses `KHR_parallel_shader_compile`; "recommended whenever possible").
+- `Renderer.compile()` is an alias for `compileAsync()` in r188 (`Renderer.md`). WebGLRenderer has both `compile` (sync, blocking) and `compileAsync` (uses `KHR_parallel_shader_compile`; "recommended whenever possible").
 - Set up lights, environment, fog, shadow settings, tone mapping and render targets first (compile uses current state). The third parameter lets you compile an object for a target scene before adding it.
-- Compile progress: WebGPU `compileAsync(scene, camera, targetScene, onProgress)`.
+- Compile progress: WebGPU `compileAsync(scene, camera, targetScene, onProgress)` and `compileComputeAsync(computeNodes, onProgress)`; `onProgress` receives a `ProgressEvent` (`loaded`, `total`). r189 (upcoming) moves `onProgress` into an `options` parameter, so re-check these calls when you upgrade.
 - Reduce the number of programs: share materials, avoid per-object node graphs, keep attribute layouts stable (section 4).
 - Textures upload separately: `renderer.initTexture(texture)`; `initRenderTarget`.
 
@@ -364,7 +367,7 @@ Core has: `Box3`, `Sphere`, `Frustum`, `OBB`, `Octree` (triangle octree for stat
 
 ## 15. Timestamps and profiling
 
-- WebGPURenderer: create with `{ trackTimestamp: true }` (or attach an `Inspector`), `await renderer.resolveTimestampsAsync(THREE.TimestampQuery.RENDER | COMPUTE)`, read `renderer.info.render.timestamp` / `renderer.info.compute.timestamp` in ms (see `rendering-strategies.md` section 13). Name compute nodes with `.setName('...')` so they are identifiable in the Inspector.
+- WebGPURenderer: time passes with a `GPUTimer` (r188; or attach an `Inspector`): `const timer = new THREE.GPUTimer(renderer)`, `timer.begin()`, `renderer.compute(...)` or `renderer.render(...)`, `const gpu = await timer.end()`, then `gpu.delta` is the GPU time in ms and `gpu` is `null` without timestamp queries (see `rendering-strategies.md` section 13). `trackTimestamp`, `resolveTimestampsAsync()` and `info.render.timestamp` / `info.compute.timestamp` were removed in r188. Name compute nodes with `.setName('...')` so they are identifiable in the Inspector.
 - Use A/B toggles: replace a node material with `MeshBasicNodeMaterial` for a subset (`scene.overrideMaterial`) to see how much shading costs versus geometry/draw overhead.
 - WebGLRenderer: `scene.overrideMaterial = new THREE.MeshBasicMaterial()` for the same test; Spector.js (third party) for state-change analysis.
 - Track `renderer.info.programs.length` (WebGL) or `info.memory.programs` (WebGPU) across interactions: growth means churn (sections 2 and 4).
@@ -373,9 +376,9 @@ Core has: `Box3`, `Sphere`, `Frustum`, `OBB`, `Octree` (triangle octree for stat
 
 ## 16. See also
 
-API pages: `../threejs/references/api/ShaderMaterial.md` (`uniformsGroups`), `UniformsGroup.md`, `Uniform.md`, `Material.md` (`needsUpdate`, `precision`, `onBeforeCompile`, `customProgramCacheKey`), `NodeMaterial.md`, `Node.md`, `UniformGroupNode.md`, `UniformNode.md`, `StorageBufferNode.md`, `StorageBufferAttribute.md`, `StorageInstancedBufferAttribute.md`, `IndirectStorageBufferAttribute.md`, `ComputeNode.md`, `ComputeBuiltinNode.md`, `WorkgroupInfoNode.md`, `AtomicFunctionNode.md`, `ReadbackBuffer.md`, `StorageTexture.md`, `BundleGroup.md`, `MRTNode.md`, `PointsNodeMaterial.md`, `SpriteNodeMaterial.md`, `Points.md`, `SkinnedMesh.md`, `Skeleton.md`, `AnimationObjectGroup.md`, `InstancedMesh.md` (`morphTexture`), `Renderer.md` (`compute`, `computeAsync`, `compileAsync`, `compileComputeAsync`, `getArrayBufferAsync`, `readRenderTargetPixelsAsync`, `setMRT`, `isOccluded`, `waitForGPU` deprecated), `WebGPURenderer.md`, `Info.md`, `TimestampQueryPool.md`, `Raycaster.md`, `Octree.md`, `BitonicSort_BitonicSort.md`, `CountingSort.md`.
+API pages: `../threejs/references/api/ShaderMaterial.md` (`uniformsGroups`), `UniformsGroup.md`, `Uniform.md`, `Material.md` (`needsUpdate`, `precision`, `onBeforeCompile`, `customProgramCacheKey`), `NodeMaterial.md`, `Node.md`, `UniformGroupNode.md`, `UniformNode.md`, `StorageBufferNode.md`, `StorageBufferAttribute.md`, `StorageInstancedBufferAttribute.md`, `IndirectStorageBufferAttribute.md`, `ComputeNode.md`, `ComputeBuiltinNode.md`, `WorkgroupInfoNode.md`, `AtomicFunctionNode.md`, `ReadbackBuffer.md`, `StorageTexture.md`, `BundleGroup.md`, `MRTNode.md`, `PointsNodeMaterial.md`, `SpriteNodeMaterial.md`, `Points.md`, `SkinnedMesh.md`, `Skeleton.md`, `AnimationObjectGroup.md`, `InstancedMesh.md` (`morphTexture`), `Renderer.md` (`compute`, `computeAsync`, `compileAsync`, `compileComputeAsync`, `getArrayBufferAsync`, `readRenderTargetPixelsAsync`, `setMRT`, `isOccluded`, `waitForGPU` deprecated), `WebGPURenderer.md`, `Info.md`, `GPUTimer.md`, `TimestampQueryPool.md`, `Raycaster.md`, `Octree.md`, `BitonicSort_BitonicSort.md`, `CountingSort.md`, `PrefixSum.md`.
 
-Examples: `webgpu_compute_particles.html`, `webgpu_compute_birds.html`, `webgpu_compute_reduce.html`, `webgpu_compute_texture_pingpong.html`, `webgpu_compute_sort_bitonic.html`, `webgpu_struct_drawindirect.html`, `webgpu_instance_mesh.html`, `webgpu_instance_points.html`, `webgpu_instance_sprites.html`, `webgpu_instance_uniform.html`, `webgpu_instancing_morph.html`, `webgpu_skinning_instancing.html`, `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgpu_occlusion.html`, `webgl_ubo.html`, `webgl_ubo_arrays.html`, `webgl_interactive_cubes_gpu.html`, `webgl_tsl_instancing.html`.
+Examples: `webgpu_compute_particles.html`, `webgpu_compute_birds.html`, `webgpu_compute_reduce.html`, `webgpu_compute_texture_pingpong.html`, `webgpu_compute_sort_bitonic.html`, `webgpu_compute_prefix_sum.html`, `webgpu_struct_drawindirect.html`, `webgpu_instance_mesh.html`, `webgpu_instance_points.html`, `webgpu_instance_sprites.html`, `webgpu_instance_uniform.html`, `webgpu_instancing_morph.html`, `webgpu_skinning_instancing.html`, `webgpu_performance.html`, `webgpu_performance_renderbundle.html`, `webgpu_occlusion.html`, `webgl_ubo.html`, `webgl_ubo_arrays.html`, `webgl_interactive_cubes_gpu.html`, `webgl_tsl_instancing.html`.
 
 Official: https://threejs.org/manual/en/webgpurenderer, https://threejs.org/manual/en/how-to-update-things, https://threejs.org/manual/en/picking, https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language, https://threejs.org/docs/
 

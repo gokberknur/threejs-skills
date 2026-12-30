@@ -1,4 +1,4 @@
-# Controls and interaction (three.js r187)
+# Controls and interaction (three.js r188)
 
 When to read this: camera controls (Orbit/Map/Trackball/Arcball/Fly/FirstPerson/PointerLock), moving objects (DragControls, TransformControls), picking (Raycaster, GPU picking), box selection, and HTML overlays/labels (CSS2D/CSS3D, projected DOM). All controls are addons (`three/addons/controls/...`) and work with both WebGLRenderer and WebGPURenderer (they only need a camera and a DOM element). Differences are called out where they exist (GPU picking readback).
 
@@ -47,7 +47,7 @@ controls.zoomToCursor = true;        // dolly toward pointer instead of target
 controls.autoRotate = true; controls.autoRotateSpeed = 2.0;
 controls.rotateSpeed = 1; controls.zoomSpeed = 1; controls.panSpeed = 1;
 controls.minTargetRadius = 0; controls.maxTargetRadius = Infinity;   // clamp target around controls.cursor (Vector3)
-controls.cursorStyle = 'grab';       // 'auto' | 'grab'
+controls.cursorStyle = 'grab';       // '' (default) | 'grab'; before r188 the default was 'auto'
 
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
@@ -62,7 +62,7 @@ renderer.setAnimationLoop(() => {
 ```
 
 - `update()` returns/does work only when needed, but must be called every frame when `enableDamping` or `autoRotate` is on. Without damping, call it after any programmatic change to camera/target.
-- Events: `controls.addEventListener('change' | 'start' | 'end', fn)`. `change` is the hook for render-on-demand (`rendering-on-demand` manual): re-render only when it fires (with damping you still need the loop or keep calling `update()` until settled).
+- Events: `controls.addEventListener(type, fn)` with type `'change'`, `'start'` or `'end'`. `change` is the hook for render-on-demand (`rendering-on-demand` manual): re-render only when it fires (with damping you still need the loop or keep calling `update()` until settled).
 - State: `saveState()`, `reset()` (restores `target0/position0/zoom0`), `getDistance()`, `getPolarAngle()`, `getAzimuthalAngle()`; imperative moves: `rotateLeft(a)`, `rotateUp(a)`, `pan(dx,dy)`, `dollyIn(s)`, `dollyOut(s)`.
 - Camera `up` other than +Y is supported (OrbitControls takes `camera.up` at construction time; set `camera.up` before constructing).
 - `MapControls` (`import { MapControls } from 'three/addons/controls/MapControls.js'`) = OrbitControls with `mouseButtons {LEFT: PAN, MIDDLE: DOLLY, RIGHT: ROTATE}`, `touches {ONE: PAN, TWO: DOLLY_ROTATE}`, `screenSpacePanning = false`.
@@ -116,7 +116,7 @@ const fp = new FirstPersonControls(camera, renderer.domElement);
 fp.movementSpeed = 5; fp.lookSpeed = 0.1; fp.lookVertical = true; fp.constrainVertical = true;
 fp.verticalMin = 1.0; fp.verticalMax = 2.0; fp.autoForward = false; fp.heightSpeed = false;
 fp.lookAt(0, 0, 0);       // sets orientation (x|Vector3,y,z)
-// loop: fp.update(deltaSeconds);  on resize: fp.handleResize();
+// loop: fp.update(deltaSeconds);
 ```
 Look is driven by pointer drag (`mouseDragOn` is true while a pointer is down); WASD/arrows/R/F move.
 
@@ -167,12 +167,12 @@ tc.setColors(0xff0000, 0x00ff00, 0x0000ff, 0xffff00);
 
 tc.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; });   // property-change event "<prop>-changed"
 tc.addEventListener('objectChange', () => {});     // object transformed
-tc.addEventListener('mouseDown' | 'mouseUp' | 'change', fn);
+tc.addEventListener('change', fn);                 // also 'mouseDown', 'mouseUp'
 tc.detach();  tc.reset();  tc.dragging /* readonly */;
 tc.getRaycaster();
 ```
 
-- Pre-r169 code did `scene.add(transformControls)`; in r187 that throws or silently shows nothing. Use `scene.add(tc.getHelper())`.
+- Pre-r169 code did `scene.add(transformControls)`; in r188 that logs the error `THREE.Object3D.add: object not an instance of THREE.Object3D.` and adds nothing. Use `scene.add(tc.getHelper())`.
 - Re-render on `change` if you render on demand. The gizmo must be rendered by the same camera as `tc.camera`; if you swap cameras set `tc.camera = newCamera`.
 - Must disable your OrbitControls while `dragging` (`dragging-changed` handler above) or the camera also orbits.
 - Does not transform the camera. Keyboard shortcuts (W/E/R, Shift snap) are demo code in `misc_controls_transform`, not part of the class.
@@ -196,17 +196,17 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 ```
 
 - `setFromCamera(coords: Vector2 NDC, camera)` works for perspective and orthographic cameras. The camera's `matrixWorld` must be current (call `camera.updateMatrixWorld()` if you moved it this frame before rendering).
-- `intersectObject(obj, recursive=true, target=[])`, `intersectObjects(arr, recursive=true, target=[])` - recursive defaults to TRUE in r187 docs. Hidden objects (`visible=false`) are still tested unless you filter; use layers to exclude.
+- `intersectObject(obj, recursive=true, target=[])`, `intersectObjects(arr, recursive=true, target=[])` - recursive defaults to TRUE in r188 docs. Hidden objects (`visible=false`) are still tested unless you filter; use layers to exclude.
 - Manual-style picking tip: pick only the objects you need (`pickables` array), not `scene.children`, to skip helpers/lights/gizmos.
 - Back faces: meshes are hit only through front faces. For double-sided picking set `material.side = THREE.DoubleSide` (raycast respects material.side). Edge-on hits can return two coincident intersections.
 - Layers: `raycaster.layers.set(1); object.layers.enable(1);` Only objects whose layers overlap raycaster.layers are tested. Camera layers do not matter for raycasting.
 - `raycaster.near/far` (default 0/Infinity) clip along the ray. `raycaster.set(origin, normalizedDirection)` for arbitrary rays (direction MUST be normalized); `setFromXRController(controller)` for WebXR.
-- `raycaster.params`: `{ Mesh:{}, Line:{threshold:1}, LOD:{}, Points:{threshold:1}, Sprite:{} }`. Thresholds are in world units; set `raycaster.params.Points.threshold = 0.1` for small point clouds and `params.Line.threshold` for thin lines (Line2/fat lines use their own `linewidth`-based raycast, see `webgl_lines_fat_raycasting`).
+- `raycaster.params`: `{ Mesh:{}, Line:{threshold:1}, LOD:{}, Points:{threshold:1}, Sprite:{} }`. Thresholds are in world units (since r188 `Line`/`Points` divide by the world scale from `matrixWorld`; before, only the object's own `scale` counted, so a scaled parent skewed the tolerance); set `raycaster.params.Points.threshold = 0.1` for small point clouds and `params.Line.threshold` for thin lines (Line2/fat lines use their own `linewidth`-based raycast, see `webgl_lines_fat_raycasting`).
 - Intersection fields: `distance`, `distanceToRay` (Points/Lines), `point` (world), `object`, `face`, `faceIndex`, `uv`, `uv1`, `normal` (interpolated, local-space face normal data), `instanceId` (InstancedMesh). BatchedMesh hits carry `batchId` (set in source) in addition to `instanceId` semantics - read it from the intersection.
 - InstancedMesh: hit per instance via `instanceId`; transform = `mesh.getMatrixAt(instanceId, m)`. Raycast cost scales with instance count (bounding sphere of geometry per instance); `webgl_instancing_raycast`.
 - SkinnedMesh: `SkinnedMesh.raycast` applies bone transforms per vertex (`applyBoneTransform`) after a bounding-sphere test using `boundingSphere`; it is slow (CPU skinning of every vertex) and the bounding sphere is computed ONCE (see animation.md): recompute `computeBoundingSphere()` if the pose moves far, else rays miss. Prefer a simplified proxy mesh or GPU picking for characters.
-- Morph targets / vertex-shader displacement / alpha-tested textures / `PointsMaterial` sizeAttenuation shaders: CPU raycasting does not see them. Use GPU picking.
-- Speed: Raycaster is brute force (bounding sphere, then all triangles). For large meshes use `three-mesh-bvh` (external package, `webgl_raycaster_bvh`): `BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; Mesh.prototype.raycast = acceleratedRaycast; geometry.computeBoundsTree(); raycaster.firstHitOnly = true;` `firstHitOnly` is a three-mesh-bvh property, not a core r187 property.
+- Vertex-shader displacement / alpha-tested textures / `PointsMaterial` sizeAttenuation shaders: CPU raycasting does not see them. Use GPU picking. Morph targets are seen: `Mesh.raycast` reads positions through `getVertexAttribute()`, which applies them.
+- Speed: Raycaster is brute force (bounding sphere, then all triangles). For large meshes use `three-mesh-bvh` (external package, `webgl_raycaster_bvh`): `BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; Mesh.prototype.raycast = acceleratedRaycast; geometry.computeBoundsTree(); raycaster.firstHitOnly = true;` `firstHitOnly` is a three-mesh-bvh property, not a core r188 property.
 - Hover: raycast in the animation loop from the last pointermove, not inside the move handler (avoids work between frames); clear pointer on `pointerleave`.
 - `Sprite.raycast`, `Points.raycast`, `Line.raycast`, `Mesh.raycast` are the per-type hooks; override `object.raycast = () => {}` to make an object unpickable.
 
@@ -224,7 +224,7 @@ if (raycaster.ray.intersectPlane(plane, p)) marker.position.copy(p);   // return
 When CPU raycasting is wrong or too slow: render ids to a 1x1 target under the cursor, read one pixel (manual `picking`).
 
 ```js
-const target = new THREE.WebGLRenderTarget(1, 1);          // RGBA8; or the r187 example: type IntType, format RGBAIntegerFormat, internalFormat 'RGBA32I'
+const target = new THREE.WebGLRenderTarget(1, 1);          // RGBA8; or the r188 example: type IntType, format RGBAIntegerFormat, internalFormat 'RGBA32I'
 const pixel = new Uint8Array(4);
 
 async function pick(clientX, clientY) {
@@ -319,7 +319,7 @@ No materials/geometries/lighting, no depth interplay with WebGL. To composite wi
 
 - `HTMLMesh` (`three/addons/interactive/HTMLMesh.js`): `new HTMLMesh(domElement)` renders a DOM subtree (limited subset: inputs/sliders/text) to a canvas texture on a plane; it re-renders itself on DOM `input`/mutation events (e.g. lil-gui changes). `mesh.dispose()`. Used for in-VR GUI (lil-gui in XR).
 - `InteractiveGroup` (`three/addons/interactive/InteractiveGroup.js`): `const g = new InteractiveGroup(); g.listenToPointerEvents(renderer, camera); g.listenToXRControllerEvents(controller);` then `g.add(htmlMesh)`. Raycasts (non-recursive: `intersectObjects(this.children, false)`, so add HTMLMesh directly) and dispatches `mousedown`/`mousemove`/`mouseup`/`click` events (carrying hit `uv` in `event.data`) to the hit child; XR `selectstart/selectend/select/move` map to these. Cleanup: `disconnect()`, `disconnectXrControllerEvents()`, `disconnectionPointerEvents()` (sic).
-- `InteractionManager` (`three/addons/interaction/InteractionManager.js`) exists in r187, but it is about `HTMLTexture` elements: `connect(renderer, camera)`, `add(...meshes)`, `remove`, `update()` each frame; computes CSS `matrix3d` for the HTML elements backing `HTMLTexture` meshes so they receive native pointer events. It is NOT a general pointer/raycast event manager; use Raycaster for that.
+- `InteractionManager` (`three/addons/interaction/InteractionManager.js`) exists in r188, but it is about `HTMLTexture` elements: `connect(renderer, camera)`, `add(...meshes)`, `remove`, `update()` each frame; computes CSS `matrix3d` for the HTML elements backing `HTMLTexture` meshes so they receive native pointer events. It is NOT a general pointer/raycast event manager; use Raycaster for that.
 
 ## 12. Input plumbing
 
@@ -327,7 +327,7 @@ No materials/geometries/lighting, no depth interplay with WebGL. To composite wi
 - Distinguish click vs drag: store `pointerdown` position, treat `pointerup` within ~4px as a click, otherwise orbit drag will also "click" objects.
 - Coordinates: always relative to the canvas via `getBoundingClientRect()`; pixel-ratio is irrelevant for NDC, relevant for GPU-picking pixel coordinates (`canvas.width / rect.width`).
 - Keyboard on a canvas needs focus: `<canvas tabindex="0">` plus `canvas:focus { outline: none }` (tabindex 0+ makes it focusable; default canvas ignores key events). Or listen on `window`. `OrbitControls.listenToKeyEvents(window)`.
-- Resize: on `resize` (or ResizeObserver) update `camera.aspect`, `camera.updateProjectionMatrix()`, `renderer.setSize(w, h, false)` when CSS sizes the canvas, `labelRenderer.setSize`, and `trackball.handleResize()` / `firstPerson.handleResize()` where applicable. OrbitControls needs nothing.
+- Resize: on `resize` (or ResizeObserver) update `camera.aspect`, `camera.updateProjectionMatrix()`, `renderer.setSize(w, h, false)` when CSS sizes the canvas, `labelRenderer.setSize`, and `trackball.handleResize()` where applicable. OrbitControls needs nothing.
 - Screenshot: `canvas.toBlob(...)` returns a black image because the drawing buffer is cleared after presentation. Fix: call `renderer.render(scene, camera)` immediately before `toBlob/toDataURL` in the same task, or create the renderer with `preserveDrawingBuffer: true` (WebGL only, costs performance). For WebGPURenderer render then read the canvas the same way or use `readRenderTargetPixelsAsync` on a render target.
 - Paint-style accumulation: `new WebGLRenderer({ canvas, preserveDrawingBuffer: true, alpha: true })` and `renderer.autoClearColor = false`; resizing still clears.
 - Transparent canvas over page content: `new WebGLRenderer({ alpha: true, premultipliedAlpha: false })` (three.js defaults canvas to premultipliedAlpha true while materials output non-premultiplied) and do not set `scene.background`; `renderer.setClearColor(0x000000, 0)`. Page element behind the canvas: `canvas { position: fixed; z-index: -1 }` for a live-animation page background (manual `tips`).

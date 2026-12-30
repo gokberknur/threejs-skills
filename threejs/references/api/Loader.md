@@ -54,7 +54,7 @@ The base path from which additional resources like textures will be loaded.
 
 ### .withCredentials : boolean
 
-Whether the XMLHttpRequest uses credentials.
+Whether cross-origin `fetch()` requests include credentials.
 
 Default is `false`.
 
@@ -160,9 +160,9 @@ The resource path.   | **Returns:** A reference to this instance.
 
 ### .setWithCredentials( value : boolean ) : Loader
 
-Whether the XMLHttpRequest uses credentials such as cookies, authorization headers or TLS client certificates, see XMLHttpRequest.withCredentials (https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/withCredentials).
+Whether `fetch()` requests include credentials such as cookies, authorization headers or TLS client certificates on cross-origin requests, see Request.credentials (https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials).
 
-Note: This setting has no effect if you are loading files locally or from the same domain.
+Note: This setting has no effect if you are loading files locally or from the same domain. Loaders using `HTMLImageElement` (e.g. ImageLoader or TextureLoader) ignore it, use Loader#setCrossOrigin with `'use-credentials'` instead.
 
  | **value**  |
 

@@ -43,19 +43,31 @@ A dictionary that holds for each shader stage a Map of builtins.
 
 A dictionary that holds for each shader stage a Set of directives.
 
+### .samplerNodes : Set.<TextureNode>
+
+The texture nodes that need a sampler although their texture is unfilterable, e.g. textures with `NearestFilter` passed to a function with layout.
+
 ### .scopedArrays : Map.<string, Object>
 
 A map for managing scope arrays. Only relevant for when using WorkgroupInfoNode in context of compute shaders.
 
-### .uniformGroups : Object.<string, Object.<string, NodeUniformsGroup>>
+### .uniformGroups : Object.<string, NodeUniformsGroup>
 
-A dictionary that holds for each shader stage ('vertex', 'fragment', 'compute') another dictionary which manages UBOs per group ('render','frame','object').
+A dictionary that holds the UBO of each uniform group ('render','frame','object') by group name. The UBOs are shared by all shader stages.
 
 ### .uniformGroupsBindings : Object.<string, {index: number, id: number}>
 
 A dictionary that holds the assigned binding indices for each uniform group. This ensures the same binding index is used across all shader stages.
 
 ## Methods
+
+### .addSamplerNode( textureNode : TextureNode )
+
+Requests a sampler for the binding of the given texture node.
+
+ | **textureNode**  |
+
+The texture node.   | **Overrides:** NodeBuilder#addSamplerNode
 
 ### .buildCode()
 
@@ -90,7 +102,7 @@ Default is `this.shaderStage`.  |
 
 Enables dual source blending.   **Overrides:** NodeBuilder#enableDualSourceBlending
 
-### .enableHardwareClipping( planeCount : string )
+### .enableHardwareClipping( planeCount : number )
 
 Enables hardware clipping.
 
@@ -738,6 +750,17 @@ The expression to resolve to if the condition is true.  |
 
 The expression to resolve to if the condition is false.   | **Overrides:** NodeBuilder#getTernary   **Returns:** The resolved method name.
 
+### .getTextureParameters( name : string, textureNode : TextureNode ) : Object.<string, Node>
+
+Returns the parameters that pass a texture to a function: the texture and its sampler.
+
+ | **name**  |
+
+The name of the texture parameter.  |
+ | **textureNode**  |
+
+The texture node.   | **Overrides:** NodeBuilder#getTextureParameters   **Returns:** The nodes of the parameters, by name.
+
 ### .getType( type : string ) : string
 
 Returns the WGSL type of the given node data type.
@@ -796,13 +819,18 @@ The variable's qualifier.
 
 Default is `''`.   | **Overrides:** NodeBuilder#getVar   **Returns:** The WGSL snippet that defines a variable.
 
-### .getVars( shaderStage : string ) : string
+### .getVars( shaderStage : string, global : boolean ) : string
 
 Returns the variables of the given shader stage as a WGSL string.
 
  | **shaderStage**  |
 
-The shader stage.   | **Overrides:** NodeBuilder#getVars   **Returns:** The WGSL snippet that defines the variables.
+The shader stage.  |
+ | **global**  |
+
+Whether to return the variables declared in module scope (e.g. `var<private>`) or the ones declared in the function.
+
+Default is `false`.   | **Overrides:** NodeBuilder#getVars   **Returns:** The WGSL snippet that defines the variables.
 
 ### .getVaryings( shaderStage : string ) : string
 
@@ -864,6 +892,14 @@ Returns `true` if the given texture is unfilterable.
  | **texture**  |
 
 The texture.   | **Returns:** Whether the given texture is unfilterable or not.
+
+### .isUnfilterableFormat( texture : Texture ) : boolean
+
+Returns `true` if the format of the given texture can't be sampled with a filtering sampler, e.g. an integer texture. Unlike WGSLNodeBuilder#isUnfilterable, the filters of the texture are ignored.
+
+ | **texture**  |
+
+The texture.   | **Returns:** Whether the format of the given texture is unfilterable or not.
 
 ## Source
 

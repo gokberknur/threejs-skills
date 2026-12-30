@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Look up three.js r186 API docs offline.
+"""Look up three.js API docs offline (version: see ../SKILL.md).
 
   api.py Mesh                 # print full doc page for class/module
   api.py Mesh InstancedMesh   # several pages

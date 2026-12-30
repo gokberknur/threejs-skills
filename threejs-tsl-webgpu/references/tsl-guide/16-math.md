@@ -177,6 +177,10 @@ TSL provides all standard mathematical constants and functions as both direct fu
 - **x**: `Node | number` - Input value or node.
 :::
 
+::: api orthonormalBasis( normal ) : mat3 - Returns a right-handed orthonormal basis around a unit vector, with the tangent, the bitangent and the normal as columns. Useful to transform directions sampled in tangent space, e.g. hemisphere samples, to the space of the normal.
+- **normal**: `vec3` - The unit vector.
+:::
+
 ::: api pow( x, y ) : Node - Computes `x` raised to power `y` (`x^y`).
 - **x**: `Node | number` - Base value or node.
 - **y**: `Node | number` - Exponent value or node.
