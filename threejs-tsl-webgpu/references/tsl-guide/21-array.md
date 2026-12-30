@@ -24,7 +24,7 @@ const greenColor = colors.element( 1 ); // vec3( 0, 1, 0 )
 Define an array type explicitly:
 
 ```js
-const a = array( [ 0, 1, 2 ], 'uint' );
+const a = array( [ uint( 0 ), uint( 1 ), uint( 2 ) ] ); // corrected: upstream passes 'uint' as a second argument, which does not compile
 const value = a.element( 1 ); // 1u
 ```
 

@@ -355,6 +355,7 @@ const prefix = new PrefixSum( inputAttr, { outputAttribute: outputAttr, isInclus
 prefix.compute( renderer );   // after renderer.init(); reduce / scan / downsweep with subgroups when the device has them, else one serial invocation
 prefix.dispose();
 ```
+r188 defects in the addon: with `isInclusive: false` the last element holds the full total (its inclusive value) while every other element is right, so compute the last one yourself if you need it. On the WebGL 2 fallback the output is wrong and nothing is logged: use it on the WebGPU backend only.
 
 Reduction (sum/min/max): multi-level: per-workgroup partial sums into `workgroupSums`, then a second dispatch over the partials (reduce example: 6 variants from naive to subgroup-optimized, with `GPUTimer` benchmarking).
 

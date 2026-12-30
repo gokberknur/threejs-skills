@@ -494,6 +494,11 @@ renderPipeline.outputNode = edges.add( scenePass );
 
 All replace `pass()` and are imported by name: `stereoPass( scene, camera )` (`StereoPassNode.js`, side-by-side, `.stereo` StereoCamera), `anaglyphPass( scene, camera )` (`AnaglyphPassNode.js`; `eyeSep` 0.064, `planeDistance` 0.5, `algorithm`, `colorMode`; exports `AnaglyphAlgorithm`, `AnaglyphColorMode`), `parallaxBarrierPass( scene, camera )` (`ParallaxBarrierPassNode.js`; `.stereo.eyeSep`). `StereoCompositePassNode` is the abstract base. Cost: 2 scene renders.
 
+`stereoPass()` gotchas (r188):
+- WebGPU backend: with a `Color` in `scene.background` the left eye comes out as plain background. Each eye render then clears the target, and that clear ignores the scissor, so the right eye wipes the left. Use `scene.backgroundNode = color( 0x202040 )` instead (both eyes render on both backends). The WebGL 2 backend is not affected.
+- `renderer.setClearColor()` does not reach the pass: with no background the target clears to black.
+- The `StereoCamera` reads `camera.matrixWorld`. A camera that is neither in the scene graph nor moved by controls needs `camera.updateMatrixWorld()` after you place it, or both eyes render from the origin.
+
 ### 6.13 Godrays `godrays()` L
 
 ```js

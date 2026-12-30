@@ -107,7 +107,7 @@ renderer.setAnimationLoop(() => pipeline.render());   // replaces renderer.rende
 | Need | Read |
 |---|---|
 | Syntax and every function grouped by purpose, type rules, top mistakes | `references/tsl-cheatsheet.md` |
-| Exact signature/description of any TSL export (alphabetical, 673 entries; grep it: `grep -n "^### \.ao(\|^### \.hash(" tsl-reference.md`) | `references/tsl-reference.md` |
+| Exact signature/description of any TSL export (alphabetical, 673 entries; an entry marked "Not exported from `three/tsl`" is an addon function, an internal helper or a type; grep it: `grep -n "^### \.ao(\|^### \.hash(" tsl-reference.md`) | `references/tsl-reference.md` |
 | Official TSL guide, 82 sections (intro, syntax, control flow, stages, lifecycle, inputs, accessors, lighting, scene, render pipeline, utilities, display, materialX, context, raymarching, native WGSL/GLSL, transpiler) | `references/tsl-guide/INDEX.md` then the section file |
 | NodeMaterial family, every slot, lighting models, instancing/batching with nodes, porting GLSL/onBeforeCompile to TSL, 10 material recipes | `references/node-materials.md` |
 | WebGPURenderer constructor options, init, backends, render targets/MRT, readback, timestamps, clipping, XR, limitations vs WebGLRenderer | `references/webgpu-renderer.md` |

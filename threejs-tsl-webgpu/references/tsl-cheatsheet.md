@@ -303,7 +303,7 @@ material.colorNode = color(0xff5500);                          // REPLACES color
 ```js
 const a = array([vec3(1,0,0), vec3(0,1,0), vec3(0,0,1)]);   // constant array
 a.element(i)                         // dynamic index (Node); a[1] only for JS constants
-array([uint(0), uint(1), uint(2)]);  // element type comes from the values; the guide's array([0, 1, 2], 'uint') does not compile in r188
+array([uint(0), uint(1), uint(2)]);  // element type comes from the values; array([0, 1, 2], 'uint') from the upstream guide does not compile in r188
 array('vec3', 4);                    // fixed size, zero-initialised
 vec3(0, 0, 1).toArray(2);            // [vec3, vec3] filled
 a.element(i).assign(...)             // write (inside Fn)
@@ -773,6 +773,6 @@ Tips:
 ## 23. See also
 
 - tsl-guide: `11-node-material.md`, `12-method-chaining.md`, `13-swizzle.md`, `14-constants-and-conversions.md`, `15-operators.md`, `16-math.md`, `17-function.md`, `18-assignments.md`, `19-variables.md`, `20-properties.md`, `21-array.md`, `22-struct.md`, `23-if-else.md`, `24-switch-case.md`, `25-ternary.md`, `26-loop.md`, `27-vertex-stage-and-varying.md`, `28-compute-stage.md`, `29-events.md`, `30-atomic.md`, `31-attributes.md` to `38-storage-array.md`, `39-coordinate-spaces.md` to `47-viewport.md`, `48-lights.md` to `51-projector-light.md`, `52-fog.md`, `53-background.md`, `54-pass.md` to `58-rtt.md`, `59-timer.md` to `66-debug.md`, `67-blend-modes.md`, `68-color-adjustments.md`, `69-material-inputs.md`, `70-noise.md`, `71-functions.md`, `72-context.md` to `78-sub-builds.md`, `80-transpiler.md`, `81-wgsl.md`, `82-glsl.md` (all in `tsl-guide/`).
-- `tsl-reference.md` (every exported function and constant with signatures).
+- `tsl-reference.md` (every exported function and constant with signatures; it also lists addon functions, internal helpers and types, each marked "Not exported from `three/tsl`").
 - `node-materials.md` (material slots, lighting models, instancing, recipes).
 - https://threejs.org/tsl/ and https://threejs.org/docs/#TSL

@@ -54,6 +54,8 @@ TSL object that represents the shader variable `AnisotropyT`.
 
 ### .applyVarianceClipping (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Variance clipping in YCoCg and coverage space (Salvi, GDC 2016), so the premultiplied colour and its coverage are clipped together. Uses the moments gathered by collectNeighborhood; `gamma` widens the AABB and is kept out of the gather so the neighbourhood pass stays independent of the per-pixel motion factor.
 
 ### .attenuationColor : PropertyNode.<color> (constant)
@@ -77,6 +79,8 @@ TSL object that represents the scene's background intensity.
 TSL object that represents the scene's background rotation.
 
 ### .beautyTexelFromScreen (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Maps a resolve (screen) texel to the corresponding beauty-input texel when resolutions differ.
 
@@ -164,9 +168,13 @@ TSL object that represents the clip space position of the current rendered objec
 
 ### .clipToAABB (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Clips the history sample to the neighbourhood AABB by projecting it toward the box centre. Reference: https://github.com/playdeadgames/temporal
 
 ### .collectNeighborhood (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Single 3×3 neighbourhood pass: the beauty buffer feeds the YCoCg and coverage variance-clipping box, the hit distance texture the SSR ray-length statistics.
 
@@ -174,9 +182,13 @@ Sampling is done on the beauty-texel grid (`beautyTexel + offset`), so the taps 
 
 ### .computeFrustumSize (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 World-space frustum height at `viewZ`. Algorithm originally from REBLUR (NRD). `tanHalfFovY` is `tan( verticalFov / 2 )`, hoisted by the caller since it is loop-invariant.
 
 ### .computeHitDistFactor (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Maps world-space SSR ray length to `[0, 1]`. Environment rays (`worldRayLength == 0`) map to `1`. Algorithm originally from REBLUR (NRD).
 
@@ -197,6 +209,8 @@ TSL object that represents the depth value for the current fragment.
 TSL object that represents the shader variable `DiffuseColor`.
 
 ### .diffuseColorDistance (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Chromatic color-similarity distance between two linear base colors (albedo).
 
@@ -242,13 +256,19 @@ TSL object that represents the shader variable `gapSize`.
 
 ### .getSpecularDominantDirection (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Specular dominant direction — smooth surfaces lean toward reflection, rough toward normal.
 
 ### .getTemporalVarianceFactor (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Temporal accumulation variance factor in `[0, 1]`. Higher values mean more history confidence.
 
 ### .ggxReflectionSample (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Importance-samples the GGX/VNDF specular lobe for one pixel and returns the reflected view-space ray direction.
 
@@ -338,13 +358,19 @@ TSL object that represents the shader variable `IridescenceThickness`.
 
 ### .karisTemporalBlend (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Inverse-luminance temporal blend with optional adaptive trust (Karis-style). Returns the weight of the raw input, so the coverage blends like the color.
 
 ### .lobeNormalFalloff (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Loop-invariant part of the adaptive normal edge-stopping weight: the Gaussian falloff constant `2·EXP_WEIGHT_SCALE / lobeHalfAngle²`. `roughness`/`aggressivity`/`invNormalPhi` are constant across the kernel, so this is hoisted out of the tap loop and evaluated once per pixel. Lobe half-angle from REBLUR (NRD).
 
 ### .lobeNormalWeight (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Adaptive lobe normal edge-stopping weight
 
@@ -368,6 +394,8 @@ material.opacityNode = lodTransition;
 TSL object that represents the crossfade state of the level of the nearest LOD above the object: the progress of the transition when the level fades in, the progress minus one when it fades out ( the current level ) and `1` when it is drawn alone. Drawing pipelines which select the levels on the GPU override it per instance.
 
 ### .mapAo (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Maps an AO factor for edge-stopping comparisons.
 
@@ -657,6 +685,8 @@ TSL object that represents the parallax direction, which is the surface-to-camer
 
 ### .planeDistance (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 View-space plane distance between two surface points (edge-stopping geometry term).
 
 ### .pointUV : PointUVNode (constant)
@@ -699,9 +729,13 @@ TSL object that represents the normalized direction from the origin of the curre
 
 ### .projectWorldToUV (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Projects a world-space position into previous-frame UV coordinates.
 
 ### .recurrentDenoise (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 ### .reflectVector : Node.<vec3> (constant)
 
@@ -725,9 +759,13 @@ TSL object that represents a shared uniform group node which is updated once per
 
 ### .reprojectHitPoint (constant)
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Parallax-corrected hit-point reprojection into previous-frame UVs.
 
 ### .reprojectionStretchConfidence (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Reprojection-stretch confidence — detects history magnification (surface stretching).
 
@@ -790,6 +828,8 @@ TSL object that represents the shader variable `SpecularColorBlended`.
 TSL object that represents the shader variable `SpecularF90`.
 
 ### .specularLobeTanHalfAngle (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 GGX inverse-CDF: half-angle tangent enclosing `percent` of the specular lobe volume. `roughness` is perceptual (alpha = roughness²).
 
@@ -884,6 +924,8 @@ TSL object that represents the viewport resolution in physical pixel units.
 TSL object that represents normalized viewport coordinates, unitless in `[0, 1]`.
 
 ### .vogelDisk (constant)
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Golden-angle Vogel disk offset.
 
@@ -1054,6 +1096,8 @@ Additional input parameters.  |
 
 ### .afterImage( node : Node.<vec4>, damp : Node.<float>  | number ) : AfterImageNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an after image node for post processing.
 
  | **node**  |
@@ -1086,6 +1130,8 @@ The parameter.  |
 
 ### .anaglyphPass( scene : Scene, camera : Camera ) : AnaglyphPassNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an anaglyph pass node.
 
  | **scene**  |
@@ -1112,6 +1158,8 @@ Returns `true` if any components of `x` are `true`.
 The parameter.  |
 
 ### .ao( depthNode : Node.<float>, normalNode : Node.<vec3>, camera : Camera ) : GTAONode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a Ground Truth Ambient Occlusion (GTAO) effect.
 
@@ -1261,6 +1309,8 @@ The value that mutates the atomic variable.  |
 
 ### .atomicNode( method : string, pointerNode : Node, valueNode : Node.<(uint|int)> ) : AtomicFunctionNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an atomic function node.
 
  | **method**  |
@@ -1345,6 +1395,8 @@ Default is `'float'`.  |
 
 ### .barrelMask( coord : Node.<vec2> ) : Node.<float>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Checks if UV coordinates are inside the valid 0-1 range. Useful for masking areas inside the distorted screen.
 
  | **coord**  |
@@ -1352,6 +1404,8 @@ Checks if UV coordinates are inside the valid 0-1 range. Useful for masking area
 The UV coordinates to check.   | **Returns:** 1.0 if inside bounds, 0.0 if outside.
 
 ### .barrelUV( curvature : Node.<float>, coord : Node.<vec2> ) : Node.<vec2>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Creates barrel-distorted UV coordinates. The center of the screen appears to bulge outward (convex distortion).
 
@@ -1368,6 +1422,8 @@ Default is `uv()`.   | **Returns:** The distorted UV coordinates.
 
 ### .barrier( scope : string ) : BarrierNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a barrier node.
 
  | **scope**  |
@@ -1383,6 +1439,8 @@ TSL function representing the vertex shader batching setup. Applies the batch tr
 The batched mesh.  |
 
 ### .bilateralBlur( node : Node.<vec4>, directionNode : Node.<(vec2|float)>, sigma : number, sigmaColor : number ) : BilateralBlurNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a bilateral blur node for post processing.
 
@@ -1489,6 +1547,8 @@ The new type.  |
 
 ### .bleach( color : Node.<vec4>, opacity : Node.<float> ) : Node.<vec4>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Applies a bleach bypass effect to the given color node.
 
  | **color**  |
@@ -1565,6 +1625,8 @@ The blend color. A black (#000000) blend color does not alter the base color.   
 
 ### .bloom( node : Node.<vec4>, strength : number, radius : number, threshold : number ) : BloomNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a bloom effect.
 
  | **node**  |
@@ -1587,6 +1649,8 @@ The luminance threshold limits which bright areas contribute to the bloom effect
 Default is `0`.  |
 
 ### .boxBlur( textureNode : Node.<vec4>, options : Object ) : Node.<vec4>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies a box blur effect to the given texture node.
 
@@ -1825,6 +1889,8 @@ Default is `uv()`.   | **Returns:** The result data.
 
 ### .chromaticAberration( node : Node.<vec4>, strength : Node  | number, center : Node  | Vector2, scale : Node  | number ) : ChromaticAberrationNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a chromatic aberration node for post processing.
 
  | **node**  |
@@ -1860,6 +1926,8 @@ The color that should be tone mapped.  |
 The exposure.   | **Returns:** The tone mapped color.
 
 ### .circle( scale : Node.<float>, softness : Node.<float>, coord : Node.<vec2> ) : Node.<float>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Returns a radial gradient from center (white) to edges (black). Useful for masking effects based on distance from center.
 
@@ -1907,6 +1975,8 @@ TSL function for setting up alpha to coverage.
 
 ### .clusteredLights( maxLights : number, tileSize : number, zSlices : number, maxLightsPerCluster : number ) : ClusteredLightsNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function that creates a clustered lights node.
 
  | **maxLights**  |
@@ -1949,6 +2019,8 @@ The used language.
 Default is `''`.  |
 
 ### .colorBleeding( color : Node, amount : Node.<float> ) : Node.<vec3>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies color bleeding effect to simulate horizontal color smearing. Simulates the analog signal bleeding in CRT displays where colors "leak" into adjacent pixels horizontally.
 
@@ -1995,6 +2067,8 @@ The workgroup size.
 Default is `[64]`.  |
 
 ### .computeBuiltin( name : string, nodeType : string ) : ComputeBuiltinNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a compute builtin node.
 
@@ -2147,13 +2221,19 @@ The input value.  |
 
 ### .createSampleBilinearTap()
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Single bilinear history tap with plane-distance and normal confidence.
 
 ### .createSampleHistory4Tap()
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Geometrically-weighted 4-tap bilinear history sample.
 
 ### .createVar( node : Node, name : string ) : VarNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a var node.
 
@@ -2176,6 +2256,8 @@ The first vector.  |
 The second vector.  |
 
 ### .cubeMapNode( envNode : Node ) : CubeMapNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a cube map node.
 
@@ -2232,6 +2314,8 @@ The bias node.
 Default is `null`.  |
 
 ### .curlNoise( p : Node.<vec3> ) : Node.<vec3>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 3D Curl noise in TSL. Generates a divergence-free vector field from simplex noise.
 
@@ -2294,6 +2378,8 @@ The input in radians.  |
 
 ### .denoise( node : Node, options : Object ) : DenoiseNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a denoise node that filters a single noisy frame or texture, see DenoiseNode.
 
  | **node**  |
@@ -2314,6 +2400,8 @@ Represents an exponential squared fog. This type of fog gives a clear view near 
 Defines the fog density.  |
 
 ### .depthAwareBlur( inputNode : Node.<vec4>, depthNode : Node.<float>, directionNode : Node.<vec2>, camera : Camera, sharpness : Node.<float>  | number, radius : Node.<float>  | number ) : Node.<float>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies one pass of a separable, depth-aware (bilateral) blur to a screen-space signal.
 
@@ -2343,6 +2431,8 @@ The world-space scale the depth rejection is relative to.
 Default is `1`.   | **Returns:** The blurred value.
 
 ### .depthBase( value : Node.<float> ) : ViewportDepthNode.<float>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for defining a value for the current fragment's depth.
 
@@ -2456,6 +2546,8 @@ Additional input parameters.  |
 
 ### .dof( node : Node.<vec4>, viewZNode : Node.<float>, focusDistance : Node.<float>  | number, focalLength : Node.<float>  | number, bokehScale : Node.<float>  | number ) : DepthOfFieldNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a depth-of-field effect (DOF) for post processing.
 
  | **node**  |
@@ -2515,6 +2607,8 @@ The second packed unsigned integer vector.   | **Returns:** The dot product.
 
 ### .dotScreen( node : Node.<vec4>, angle : number  | Node.<float>, scale : number  | Node.<float> ) : DotScreenNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a dot-screen node for post processing.
 
  | **node**  |
@@ -2555,6 +2649,8 @@ The buffer offset.
 Default is `0`.  |
 
 ### .dynamicLights( options : Object ) : DynamicLightsNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function that creates a dynamic lights node.
 
@@ -2605,6 +2701,8 @@ A direction vector for sampling which is by default `positionWorldDirection`.
 Default is `positionWorldDirection`.  |
 
 ### .evaluateGridIrradiance( atlas : Texture3DNode, uvw : Node.<vec3>, res : Node.<vec3>, normal : Node.<vec3> ) : Node.<vec3>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Samples the packed SH atlas and evaluates L2 irradiance for the given normal.
 
@@ -2679,6 +2777,8 @@ The reference vector.  |
 
 ### .film( inputNode : Node.<vec4>, intensityNode : Node.<float>, uvNode : Node.<vec2> ) : FilmNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a film node for post processing.
 
  | **inputNode**  |
@@ -2740,6 +2840,8 @@ The parameter.  |
 
 ### .fsr1( node : Node.<vec4>, sharpness : number  | Node.<float>, denoise : boolean  | Node.<bool> ) : FSR1Node
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an FSR 1 node for post processing.
 
  | **node**  |
@@ -2766,6 +2868,8 @@ The parameter.  |
 
 ### .fxaa( node : Node.<vec4> ) : FXAANode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a FXAA node for anti-aliasing via post processing.
 
  | **node**  |
@@ -2784,6 +2888,8 @@ The value to remap.  |
 `k=1` is the identity curve,`k<1` produces the classic `gain()` shape, and `k>1` produces "s" shaped curves.   | **Returns:** The remapped value.
 
 ### .gaussianBlur( node : Node.<vec4>, directionNode : Node.<(vec2|float)>, sigma : number, options : Object ) : GaussianBlurNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a gaussian blur node for post processing.
 
@@ -2906,6 +3012,8 @@ An array of includes.  |
 
 ### .godrays( depthNode : TextureNode, camera : Camera, light : DirectionalLight  | PointLight ) : GodraysNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a Godrays effect.
 
  | **depthNode**  |
@@ -2964,6 +3072,8 @@ Generates a hash value in the range `[0, 1]` from the given seed. The seed is co
 The seed.   | **Returns:** The hash value.
 
 ### .hashBlur( textureNode : Node.<vec4>, bluramount : Node.<float>, options : Object ) : Node.<vec4>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies a hash blur effect to the given texture node.
 
@@ -3230,6 +3340,8 @@ The vector.  |
 
 ### .lensDirt( textureNode : Node.<vec4>, dirtTextureNode : TextureNode, intensity : Node.<float> ) : Node.<vec4>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Applies a lens dirt effect. The lens dirt texture is revealed wherever the scene's luminance is bright. The input is typically a blurred luminance of the scene, e.g. the result of a bloom pass. A wider blur reveals the dirt over a larger area around bright spots.
 
  | **textureNode**  |
@@ -3245,6 +3357,8 @@ Defines the intensity of the lens dirt.
 Default is `float(1)`.   | **Returns:** The lens dirt.
 
 ### .lensflare( node : TextureNode, params : Object ) : LensflareNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a bloom-based lens flare effect.
 
@@ -3448,6 +3562,8 @@ The luminance coefficients. By default predefined values of the current working 
 
 ### .lut3D( node : Node, lut : TextureNode, size : number, intensity : Node.<float>  | number ) : Lut3DNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a LUT node for color grading via post processing.
 
  | **node**  |
@@ -3559,6 +3675,8 @@ TSL function representing the vertex shader morph targets blend setup. Dynamical
 The mesh.  |
 
 ### .motionBlur( inputNode : Node.<vec4>, velocity : Node.<vec2>, numSamples : Node.<int> ) : Node.<vec4>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies a motion blur effect to the given input node.
 
@@ -3718,6 +3836,8 @@ The 3D object.  |
 
 ### .oitPass( scene : Scene, camera : Camera, options : Object ) : OITPassNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an OIT pass node.
 
  | **scene**  |
@@ -3811,6 +3931,8 @@ The timer to generate the oscillation with.
 Default is `time`.   | **Returns:** The oscillation node.
 
 ### .outline( scene : Scene, camera : Camera, params : Object ) : OutlineNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating an outline effect around selected objects.
 
@@ -4009,6 +4131,8 @@ Allows to control the remapping functions shape by rising the parabola to a powe
 
 ### .parallaxBarrierPass( scene : Scene, camera : Camera ) : ParallaxBarrierPassNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an parallax barrier pass node.
 
  | **scene**  |
@@ -4081,6 +4205,8 @@ Second control parameter.   | **Returns:** The remapped value.
 
 ### .permute( x : Node.<vec4> ) : Node.<vec4>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Permutation polynomial for noise generation.
 
  | **x**  |
@@ -4102,6 +4228,8 @@ The camera's near value.  |
 The camera's far value.  |
 
 ### .pixelationPass( scene : Scene, camera : Camera, pixelSize : number, normalEdgeStrength : Node.<float>  | number, depthEdgeStrength : Node.<float>  | number ) : PixelationPassNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a pixelation render pass node for post processing.
 
@@ -4206,6 +4334,8 @@ The first parameter.  |
 
 ### .premultipliedGaussianBlur( node : Node.<vec4>, directionNode : Node.<(vec2|float)>, sigma : number ) : GaussianBlurNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a gaussian blur node for post processing with enabled premultiplied alpha.
 
  | **node**  |
@@ -4296,6 +4426,8 @@ Swaps e between invocations in the quad in the Y direction.
 The value to swap from the current invocation.   | **Returns:** The value received from the swap operation.
 
 ### .radialBlur( textureNode : Node.<vec4>, options : Object ) : Node.<vec4>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 This TSL function blurs an image in a circular pattern, radiating from a configurable center point in screen space.
 
@@ -4655,6 +4787,8 @@ Default is `null`.   | **Returns:** A context node that replaces the default UV 
 
 ### .reprojectedBeauty( beautyPass : PassNode, prePass : PassNode ) : ReprojectedBeautyNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a reprojected beauty node.
 
  | **beautyPass**  |
@@ -4665,6 +4799,8 @@ The beauty pass. It is rendered after the effect.  |
 The pre-pass providing the depth and a `velocity` output with `vec3( velocity, velocityViewZ )`.  |
 
 ### .retroPass( scene : Scene, camera : Camera, options : Object ) : RetroPassNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Creates a new RetroPassNode instance for PS1-style rendering.
 
@@ -4698,6 +4834,8 @@ An optional node to apply affine distortion to UVs.
 Default is `null`.   |  | **Returns:** A new RetroPassNode instance.
 
 ### .rgbShift( node : Node.<vec4>, amount : number  | Node.<float>, angle : number  | Node.<float> ) : RGBShiftNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a RGB shift or split effect for post processing.
 
@@ -4748,6 +4886,8 @@ The center of rotation
 Default is `vec2(0.5)`.   | **Returns:** The rotated uv coordinates.
 
 ### .roughnessToMip( roughness : Node.<float>, maxLod : Node.<float> ) : Node.<float>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Returns the mip level of a PMREM that has been prefiltered for the given roughness. Uses the inverse of `PMREMGenerator.lodToRoughness()`.
 
@@ -4872,6 +5012,8 @@ The luminance coefficients. By default predefined values of the current working 
 
 ### .scanlines( color : Node.<vec3>, intensity : Node.<float>, count : Node.<float>, speed : Node.<float>, coord : Node.<vec2> ) : Node.<vec3>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Applies scanline effect to simulate CRT monitor horizontal lines with animation.
 
  | **color**  |
@@ -4915,6 +5057,8 @@ The node that is evaluate when the condition ends up `false`.
 Default is `null`.  |
 
 ### .sepia( color : Node.<vec4> ) : Node.<vec4>
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Applies a sepia effect to the given color node.
 
@@ -4973,6 +5117,8 @@ The update type of the uniform group node.
 Default is `null`.  |
 
 ### .sharpen( node : Node.<vec4>, sharpness : number  | Node.<float>, denoise : boolean  | Node.<bool> ) : SharpenNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a sharpen node for post processing.
 
@@ -5057,6 +5203,8 @@ The skinned mesh.  |
 
 ### .sky( directionNode : Node.<vec3> ) : SkyNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function that creates a sky node, sampling the sky in the given direction.
 
  | **directionNode**  |
@@ -5064,6 +5212,8 @@ TSL function that creates a sky node, sampling the sky in the given direction.
 The direction to sample the sky in.  |
 
 ### .smaa( node : Node.<vec4> ) : SMAANode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a SMAA node for anti-aliasing via post processing.
 
@@ -5101,6 +5251,8 @@ The value of the upper edge of the Hermite function.  |
 
 ### .snoise( v : Node.<vec3> ) : Node.<float>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 3D Simplex noise implementation in TSL.
 
  | **v**  |
@@ -5109,6 +5261,8 @@ Input coordinate vector.   | **Returns:** Simplex noise value.
 
 ### .snoiseVec3( x : Node.<vec3> ) : Node.<vec3>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 3D Simplex noise vector. Returns a vec3 containing three independent noise samples.
 
  | **x**  |
@@ -5116,6 +5270,8 @@ Input coordinate vector.   | **Returns:** Simplex noise value.
 Input coordinate vector.   | **Returns:** Vector of three noise values.
 
 ### .sobel( node : Node.<vec4> ) : SobelOperatorNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a sobel operator node which performs edge detection with a sobel filter.
 
@@ -5173,6 +5329,8 @@ The parameter.  |
 
 ### .ssaaPass( scene : Scene, camera : Camera ) : SSAAPassNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a SSAA pass node for Supersampling Anti-Aliasing.
 
  | **scene**  |
@@ -5183,6 +5341,8 @@ The scene to render.  |
 The camera to render the scene with.  |
 
 ### .ssao( depthNode : Node.<float>, normalNode : Node.<vec3>, camera : Camera ) : SSAONode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a fast screen-space ambient occlusion (SSAO) effect.
 
@@ -5197,6 +5357,8 @@ A node that represents the scene's normals.  |
 The camera the scene is rendered with.  |
 
 ### .ssgi( beautyNode : TextureNode, depthNode : TextureNode, normalNode : TextureNode, camera : Camera ) : SSGINode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a SSGI effect.
 
@@ -5215,6 +5377,8 @@ The camera the scene is rendered with.  |
 
 ### .ssr( colorNode : Node.<vec4>, depthNode : Node.<float>, normalNode : Node.<vec3>, options : SSRNodeOptions ) : SSRNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating screen space reflections (SSR).
 
  | **colorNode**  |
@@ -5231,6 +5395,8 @@ A node that represents the beauty pass's unit view-space normals.  |
 Optional inputs for material data.  |
 
 ### .sss( depthNode : TextureNode, camera : Camera, mainLight : DirectionalLight ) : SSSNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a SSS effect.
 
@@ -5277,6 +5443,8 @@ The source value for interpolation.  |
 The edge value.  |
 
 ### .stereoPass( scene : Scene, camera : Camera ) : StereoPassNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a stereo pass node for stereoscopic rendering.
 
@@ -5576,6 +5744,8 @@ The value provided to the reduction by the current invocation.   | **Returns:** 
 
 ### .sunShadow( light : SunLight, shadow : SunLightShadow ) : SunShadowNode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating an instance of `SunShadowNode`.
 
  | **light**  |
@@ -5588,6 +5758,8 @@ An optional sun light shadow.
 Default is `null`.   | **Returns:** The created sun shadow node.
 
 ### .taau( beautyNode : TextureNode, depthNode : TextureNode, velocityNode : TextureNode, camera : Camera ) : TAAUNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a TAAU node for Temporal Anti-Aliasing Upscaling.
 
@@ -5621,6 +5793,8 @@ Returns the hyperbolic tangent of the parameter.
 The parameter.  |
 
 ### .temporalDenoise( node : Node, options : Object ) : DenoiseNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a denoise node that accumulates a noisy screen-space effect in time before filtering it, see DenoiseNode. It needs `velocity`.
 
@@ -5713,6 +5887,8 @@ Default is `null`.  |
 TSL function for creating a texture barrier. All invocations must wait for each access to variables within the 'texture' address space to complete before the barrier can be passed.
 
 ### .textureBase( value : Texture, uvNode : Node.<(vec2|vec3)>, levelNode : Node.<int>, biasNode : Node.<float> ) : TextureNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a texture node.
 
@@ -5862,6 +6038,8 @@ Default is `null`.  |
 
 ### .traa( beautyNode : TextureNode, depthNode : TextureNode, velocityNode : TextureNode, camera : Camera ) : TRAANode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 TSL function for creating a TRAA node for Temporal Reprojection Anti-Aliasing.
 
  | **beautyNode**  |
@@ -5936,6 +6114,8 @@ Transforms the given normal from local to view space.
 The normal.   | **Returns:** The transformed normal.
 
 ### .transition( nodeA : Node.<vec4>, nodeB : Node.<vec4>, mixTextureNode : Node.<vec4>, mixRatio : Node.<float>  | number, threshold : Node.<float>  | number, useTexture : Node.<float>  | number ) : TransitionNode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a transition node for post processing.
 
@@ -6487,6 +6667,8 @@ Default is `null`.  |
 
 ### .vignette( color : Node.<vec3>, intensity : Node.<float>, smoothness : Node.<float>, coord : Node.<vec2> ) : Node.<vec3>
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Applies vignette effect to darken the edges of the screen.
 
  | **color**  |
@@ -6525,6 +6707,8 @@ The total number of samples.  |
 Rotation angle in radians (typically from IGN * 2π).   | **Returns:** A 2D point on the unit disk.
 
 ### .vxgi( depthNode : TextureNode, normalNode : TextureNode, scene : Scene, camera : Camera, resolution : number ) : VXGINode
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 TSL function for creating a voxel GI effect.
 
@@ -6600,6 +6784,8 @@ The second input.  |
 
 ### .ConstantsInterpolationSamplingMode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Represents the different interpolation sampling modes.
 
  | **NORMAL**
@@ -6625,6 +6811,8 @@ Flat interpolation using either vertex.  |
 
 ### .ConstantsInterpolationSamplingType
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Represents the different interpolation sampling types.
 
  | **PERSPECTIVE**
@@ -6641,6 +6829,8 @@ Linear interpolation.  |
 Flat interpolation.  |
 
 ### .ConstantsMouse
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 This type represents mouse buttons and interaction types in context of controls.
 
@@ -6671,6 +6861,8 @@ A pan interaction.  |
 
 ### .ConstantsRenderObjectRefreshType
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Represents the refresh types of render objects.
 
  | **NONE**
@@ -6688,6 +6880,8 @@ The render object requires a full refresh.  |
 
 ### .ConstantsTimestampQuery
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 This type represents the different timestamp query types.
 
  | **COMPUTE**
@@ -6700,6 +6894,8 @@ A `compute` timestamp query.  |
 A `render` timestamp query.  |
 
 ### .ConstantsTouch
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 This type represents touch interaction types in context of controls.
 
@@ -6721,6 +6917,8 @@ The dolly-pan interaction.  |
 A dolly-rotate interaction.  |
 
 ### .DebugConfig
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Debug configuration.
 
@@ -6752,9 +6950,15 @@ Allows the get the raw shader code for the given scene, camera and 3D object.  |
 
 ### .DenoiseAlphaSource
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 ### .DenoiseMode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 ### .RecurrentDenoiseNodeOptions
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
  | **depth**
  Node.<float>  |
@@ -6807,6 +7011,8 @@ Default is `true`.  |
 
 ### .SSRNodeOptions
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
  | **stochastic**
  boolean  |
 
@@ -6846,6 +7052,8 @@ Default is `null`.  |
 
 ### .ShadowMapConfig
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Shadow map configuration
 
  | **enabled**
@@ -6863,7 +7071,11 @@ The shadow map type.  |
 
 ### .TemporalReprojectMode
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 ### .TemporalReprojectNodeOptions
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
  | **mode**
  TemporalReprojectMode  |
@@ -6894,6 +7106,8 @@ Default is `null`.  |
 
 ### .XRConfig
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 XR configuration.
 
  | **enabled**
@@ -6903,6 +7117,8 @@ Whether to globally enable XR or not.  |
 
 ### .loopBodyCallback( inputs : Object.<string, Node> )
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 The loop body.
 
  | **inputs**  |
@@ -6910,6 +7126,8 @@ The loop body.
 The loop variables of the current `Loop()` call, keyed by their name.  |
 
 ### .onAnimationCallback( time : DOMHighResTimeStamp, frame : XRFrame )
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Animation loop parameter of `renderer.setAnimationLoop()`.
 
@@ -6922,6 +7140,8 @@ A reference to the current XR frame. Only relevant when using XR rendering.  |
 
 ### .onErrorCallback( error : Error )
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Callback for onError in loaders.
 
  | **error**  |
@@ -6930,6 +7150,8 @@ The error which occurred during the loading process.  |
 
 ### .onProgressCallback( event : ProgressEvent )
 
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
+
 Callback for onProgress in loaders.
 
  | **event**  |
@@ -6937,6 +7159,8 @@ Callback for onProgress in loaders.
 An instance of `ProgressEvent` that represents the current loading status.  |
 
 ### .renderObjectFunction( object : Object3D, scene : Scene, camera : Camera, geometry : BufferGeometry, material : Material, group : Object, lightsNode : LightsNode, clippingContext : ClippingContext, passId : string )
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Callback for Renderer#setRenderObjectFunction.
 
@@ -6971,6 +7195,8 @@ An optional ID for identifying the pass.
 Default is `null`.  |
 
 ### .traverseCallback( node : Node )
+
+Not exported from `three/tsl`: an addon function (import it from its own file under `three/addons/`), an internal helper or a type.
 
 Callback for Node#traverse.
 

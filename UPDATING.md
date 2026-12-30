@@ -21,6 +21,13 @@ layers, and they age differently:
    Read the report: added/removed API pages, new migration-guide sections, and
    files still mentioning the previous release's version string.
 
+   The updater changes the official text in two places. In `tsl-reference.md`
+   it marks every entry that `three/tsl` does not export. In the TSL guide it
+   applies the `ERRATA` list at the top of the script: upstream doc errors that
+   a browser run disproved. Run the code of each erratum on the new release.
+   Drop the entry when upstream has fixed it; the report warns when an entry no
+   longer matches the guide.
+
 2. **Read the new migration-guide section** in `tools/corpus/migration.md`
    (`## 187 → 188`). Every line there is a potential wrong statement in a digest.
    `grep -rn` each renamed/removed symbol across `*/SKILL.md` and
@@ -57,6 +64,7 @@ layers, and they age differently:
 - `https://threejs.org/docs/llms.txt` (upstream guidance for LLMs; `llms-full.txt` is the same guide inlined)
 - `https://raw.githubusercontent.com/wiki/mrdoob/three.js/Migration-Guide.md`
 - `https://raw.githubusercontent.com/mrdoob/three.js/r<N>/examples/files.json`
+- `https://raw.githubusercontent.com/mrdoob/three.js/r<N>/build/three.tsl.js` (its export list)
 
 If a URL layout changes upstream, the updater fails loudly; fix the URL in
 `tools/update-corpus.py`, nothing else depends on it.
@@ -140,3 +148,11 @@ that memory gets wrong:
   `.claude/commands/` and pick one at random, so recall reads as about 1 in N
   for N workers. Give each run its own project directory. With both in place
   the four r188 descriptions passed every query, so they stayed as they were.
+- The docs' TSL page is not the export list of `three/tsl`. Of its 673
+  entries, 113 are addon functions such as `bloom`, internal helpers such as
+  `barrier` and `computeBuiltin`, or types. The updater now marks them. Some
+  defects are in three.js itself and need a warning in a digest, not a
+  corrected snippet: `stereoPass()` with a `Color` background on the WebGPU
+  backend, `PrefixSum` with `isInclusive: false`, and `Switch()` after an
+  `If()` chain. Check them again on the next release and remove the warnings
+  that no longer hold.
